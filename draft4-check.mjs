@@ -1210,7 +1210,9 @@ async function capsSuite(M) {
 //               and shrinking in place (tiny, split, split next to a free block).
 // So each gated path runs >= 1.25 x 10^5 times in the window (the fewest: statsInto on one of its two
 // array kinds); one small object per call is >= ~2 MiB, more than the 1 MiB new space can hold
-// without a scavenge. Each mutant below adds one allocation at one place and must show a GC.
+// without a scavenge. Each single array gets only 62,500 main-heap statsInto calls (~1 MiB at 16 B per
+// call), so that estimate does not cover it: the statsInto-xrealm-* mutants prove the cross-realm ones.
+// Each mutant below adds one allocation at one place and must show a GC.
 const GC_FLAGS = [
     "--trace-gc",
     "--min-semi-space-size=1",
@@ -1400,6 +1402,13 @@ function gcCount(modPath) {
         // Allocates only when `out` is an Int32Array: invisible to a gate that passes Float64Array only.
         ["statsInto-int32-allocates", "        out[1]  = this.arenaBytes - this._freeBytes;",
             "        if (tag === \"Int32Array\") this._junk = { out };\n" +
+            "        out[1]  = this.arenaBytes - this._freeBytes;"],
+        // Allocate only when `out` is from another realm: invisible to a gate fed same-realm arrays only.
+        ["statsInto-xrealm-f64-allocates", "        out[1]  = this.arenaBytes - this._freeBytes;",
+            "        if (tag === \"Float64Array\" && !(out instanceof Float64Array)) this._junk = { out };\n" +
+            "        out[1]  = this.arenaBytes - this._freeBytes;"],
+        ["statsInto-xrealm-i32-allocates", "        out[1]  = this.arenaBytes - this._freeBytes;",
+            "        if (tag === \"Int32Array\" && !(out instanceof Int32Array)) this._junk = { out };\n" +
             "        out[1]  = this.arenaBytes - this._freeBytes;"],
         ["stats-full-heap-allocates", "        if (flb !== 0) {",
             "        if (flb === 0) this._junk = { out };\n        if (flb !== 0) {"],

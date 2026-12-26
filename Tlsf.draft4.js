@@ -12,9 +12,10 @@
  * outside it, so two allocators on one buffer would hand out the same memory. Word 0 therefore
  * holds OWNER_TAG while an allocator owns the buffer: the constructor claims it with one
  * Atomics.compareExchange and throws if it is already claimed (also from another worker). Every
- * read and write of word 0 uses Atomics (ECMA-262 29.9: no mixed plain/atomic access on a shared
- * word). The claim is atomic by construction; draft4-race.mjs is its contended witness
- * (STATISTICAL tier, once per release, not part of draft4-check.mjs). release() gives the buffer
+ * read and write of word 0 uses Atomics: a plain access racing an atomic one is a data race
+ * (ECMA-262 29.9), and 29.11 advises against mixing the two on one location. The claim is atomic
+ * by construction; draft4-race.mjs is its contended witness (STATISTICAL tier, once per release,
+ * not part of draft4-check.mjs). release() gives the buffer
  * back and makes this instance unusable. R-7 is still open: one allocator per buffer, driven by
  * ONE thread; other threads may read and write only payloads they were handed.
  * The tag is ONE shared constant, so it cannot tell owners apart: release() clears word 0 whoever

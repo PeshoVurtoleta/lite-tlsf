@@ -1,8 +1,10 @@
 # @zakkster/lite-tlsf -- roadmap (DRAFT STAGE)
 
-> **Status (2026-11-10): a draft only. Nothing here is a package yet.**
-> There is no package.json, no node:test suite, no torture gate and no measurement. No
-> reviewer has looked at the draft code. `Tlsf.draft.js` is a sketch that anchors this roadmap.
+> **Status (2026-12-15): a draft only. Nothing here is a package yet.**
+> The current draft is `Tlsf.draft4.js`, checked by `draft4-check.mjs` (doors, overlap-oracle fuzz,
+> source mutants, a zero-GC gate) and `draft4-race.mjs` (section 10.2). Drafts 1 to 3 are history;
+> sections 3, 8, 9 and 10 describe the draft each one names. There is still no package.json, no
+> node:test suite, no lite-leak / lite-gc-profiler torture harness and no timing measurement.
 > It needs:
 > - a research burst;
 > - a real implementation through the pipeline (planner, coder + helper, reviewer, qa);
@@ -14,6 +16,42 @@
 >
 > **Priority (maintainer, 2026-11-10):** a new module, LOWEST priority in the suite. P0 does not
 > start before the work ahead of it. Findings that P0 must take as input: sections 8, 9 and 10.
+> Superseded in part on 2026-12-25: the maintainer started P0's research ahead of this order.
+>
+> **Ruled 2026-12-25:** what 1.0.0 is. Section 0 is binding; where a later section says something else, it describes
+> the drafts.
+
+---
+
+## 0. What 1.0.0 is (RULED 2026-12-25)
+
+One class, `RangeAllocator` in `Tlsf.js`. It hands out ranges of a length and never touches the memory. It is built from a
+length, its metadata lives outside, and sizes are in the caller's units; bytes are one of them. Draft 4 stays in the repository as
+research. Rulings with their sources: LEDGER.md D8 to D11. Full option texts: `.handoff/research/tlsf/proposal/PROPOSAL-tlsf.draft.md`
+(sha256 c2674b69), section 2.
+
+| Id | Ruled |
+|---|---|
+| Q-U1 | one class, built from a length, metadata outside; the README shows a WebAssembly region and a GPU buffer |
+| Q-U2 | a byte version with metadata inside is not part of 1.0.0; if it ever ships, it manages a region |
+| Q-P-1 | `alloc` returns an opaque handle above 0; a freed one is refused for ever; an instance wears out after at most about a billion frees |
+| Q-P-2 | the caller gives `maxBlocks`, the most live blocks; it never rises; -2 at the limit |
+| Q-P-3 | `grow(newLength)` only: it moves nothing and cannot be undone. No `compact` in the first release |
+| Q-P-4 | `alloc` -1: nothing fits. `allocAligned` -1: no free range is 1/32 or more larger than size + align - 1 |
+| Q-P-5 | exact split, 32 lists per power of two |
+| Q-P-6 | `allocAligned(size, align)` with any whole number |
+| Q-P-7 | no `resize` in the first release |
+| Q-P-8 | six read-only numbers; no call counters, no `statsInto`; named exports only |
+| Q-P-9 | every method computes first, then writes without a call |
+| Q-P-10 | the name `RangeAllocator` |
+| Q-P-11 | left out: moving, `resize`, a growing block table, shrinking, saving, more than one thread, clearing, copying or uploading, a number per block, adapters |
+| Q-P-12 | 14 small points, among them: RangeError for a handle that is not live; lengths up to 2^30 - 1; `maxBlocks` up to 524,287; first version 1.0.0 |
+
+**Only if a timing accepts it:** the form of Q-P-9 (else its fallbacks); not timed yet. The new aligned search of Q-P-4 WAS
+timed on 2026-12-25 and missed its mark, so the prototype's search stays (LEDGER A16). Read-only fields (Q-P-8) are ruled without a
+condition; their cost is still to be timed.
+**Still needs the maintainer:** a last yes before 1.0.0 is published, a look at SOURCES.md before
+the first public push, and the name of the demo's test reader.
 
 ---
 
@@ -31,11 +69,11 @@ The suite's memory family covers only **fixed-size** slots:
 No package carves **variable-size** regions out of one buffer. Real workloads that need that:
 - **WebGL / WebGPU buffer suballocation**: one big vertex/index (or GPUBuffer) store and many
   meshes of different sizes, each uploaded at its offset with `bufferSubData` / `writeBuffer`.
-- **Variable-length records in a SharedArrayBuffer** passed between workers. The handle is a
-  byte OFFSET, never a pointer (each side maps the buffer differently, as the article's
-  comment thread notes).
-- **Audio sample storage**, glyph or bitmap payloads, and string/byte payloads kept off the JS
-  heap.
+- **Audio sample storage**, and string/byte payloads kept off the JS heap.
+
+Ruled 2026-12-25 (Q-P-12 point 5, Q-N22-1, Q-N22-2): no package of the suite needs this today, and the README
+says so. Records in a SharedArrayBuffer, glyphs and bitmaps are dropped as reasons. The README shows no
+chart and names neither lite-gl nor lite-charts-gl.
 
 **TLSF** (Two-Level Segregated Fit) is the standard answer when the worst case matters:
 - `alloc` and `free` are **O(1)**, with a bounded instruction count;
@@ -92,7 +130,7 @@ Its core is `Math.clz32` and `x & -x` on bitmaps, which is the suite's own bit t
 
 That is all. Nothing about speed, allocation or fragmentation has been measured.
 
-## 4. Open questions for the research burst (to be ruled as Q-ids)
+## 4. Questions of the research burst (ALL RULED 2026-12-25; answers below the table)
 
 | Id | Question | Options (draft position first) |
 |---|---|---|
@@ -108,7 +146,44 @@ That is all. Nothing about speed, allocation or fragmentation has been measured.
 | R-10 | Size limits | draft caps the heap at 2^30 (sizes stay positive int32). Spot-checked heaps of 16, 128, 136, 2^20 and 2^30 bytes: construct, `alloc(8)`, `free`, `_walk()` all ok, and `alloc(2^30 - 8)` takes the whole 2^30 heap. Still to decide: whether 2^31+ (Float64 headers) is ever needed |
 | R-11 | Name and file | package `@zakkster/lite-tlsf`, main file `Tlsf.js`. The draft is deliberately `Tlsf.draft.js`, so no tool mistakes it for the main file |
 
+The column "draft position" is history. Answers for 1.0.0:
+
+| Id | Answer | Ruling |
+|---|---|---|
+| R-1 | an opaque handle; the place comes from `offsetOf(handle)` | Q-P-1 |
+| R-2 | `grow(newLength)`, called by the caller only; the class holds no buffer | Q-P-3 |
+| R-3 | 32 lists per power of two, exact split | Q-P-5 |
+| R-4 | per call, any whole number of units | Q-P-6 |
+| R-5 | no header: the metadata is outside, 48 B per block of `maxBlocks` | Q-U1, Q-P-2 |
+| R-6 | the generation in the handle; a freed handle is refused for ever. A handle of another instance can be accepted | Q-P-1, Q-P-12 point 6 |
+| R-7 | one thread per instance | Q-P-11 |
+| R-8 | none: the caller allocates, copies and frees | Q-P-7 |
+| R-9 | six read-only numbers, no `statsInto` | Q-P-8 |
+| R-10 | up to 2^30 - 1 units | Q-P-12 point 3 |
+| R-11 | package `@zakkster/lite-tlsf`, main file `Tlsf.js`, class `RangeAllocator` | Q-P-10 |
+
+LEDGER's O1 to O5 are ruled too: metadata outside (Q-U1), fresh contents (Q-P-12 point 6), no named suite user (point 5), what -1
+promises (Q-P-4), exact split (Q-P-5). F-15 is Q-P-12 point 2.
+
 ## 5. Verification plan (by tier, per ~/.claude/CLAUDE.md)
+
+**Added or changed by rulings, 2026-12-25.** Rows and mutants: `.handoff/research/tlsf/pooltests/PLAN-tests.md`.
+- The claim is "zero heap allocation per call once optimized; unoptimized calls can create short-lived heap numbers" (Q-E1).
+  A d8 GC lane belongs to the release checks (Q-E2). Node >= 22 (Q-E3).
+- The closed search of all states runs in `npm test` up to 7 units, with planted faults that must fail, and in `npm run verify` up to 10
+  (Q-CL1, Q-PC3). The README names only the 7 (Q-CL2). After an engine change the larger search runs again (Q-CL3).
+- The missing tests of the reviews are rows of the package's own tests, each with its mutant; `draft4-check.mjs` stays as it is
+  (Q-T-4). The mutants run in `npm test` (Q-N21-3).
+- No test pins which block is picked (Q-N8-1). A bad argument is a RangeError before anything changes (Q-N8-2, Q-N21-1).
+- A cut call: a gate on the bytecode and a lane at the stack limit (Q-P-9). The A/B against the prototype has an A/A twin.
+- Golden traces: phase-6M, mesh-32M, msg, repeat-prim, repeat-near, grow, khronos-real, tiles-dingo, nodeperf; half-fit is the control
+  that must fail (Q-P-12 point 7, Q-N2-3, Q-N2-4).
+- No document says "O(1)" of a refusal or of `allocAligned`; the walk of `alloc` in its own class is the one named
+  exception of the "no loop" gate (Q-P-4; the second one fell away with the new aligned search).
+- After a `free`, or after a `grow` whose free range at the end can hold the request, the same request made next does not return
+  -1. This holds for `alloc` only, with one deterministic test. `allocAligned` does not get the promise: its new search is not in
+  (Q-P-4, Q-N19-3, LEDGER A16).
+- `statsInto`, double claims and `draft4-race.mjs` have no object in 1.0.0: it has no `statsInto` and no owner mark.
 
 **DETERMINISTIC, in `npm test` on every run:**
 - the overlap-oracle fuzz (draft-check promoted to node:test, fixed seeds plus a replayable
@@ -129,7 +204,7 @@ That is all. Nothing about speed, allocation or fragmentation has been measured.
 - a must-fail SLOW control: a first-fit linear-scan allocator (the article's starting point),
   which must show the slope.
 
-**Also STATISTICAL, once per release (draft 3, F-20):** `draft3-race.mjs`, the contended ownership-claim witness. It
+**Also STATISTICAL, once per release (F-20):** `draft4-race.mjs`, the contended ownership-claim witness. It
 needs a multi-core host; the hosted workflow is not chosen yet, so until P4 its runs are local and PRELIMINARY.
 
 **REPORTED, docs only, with provenance:**
@@ -170,14 +245,15 @@ jobs:
 
 | Phase | Unit | Output |
 |---|---|---|
-| P0 | research burst (ORCHESTRATOR "Research bursts") | probes under `.handoff/research/tlsf/`, RESEARCH.md, `.handoff/PROPOSAL-tlsf.md` with the R-ids as Q-ids; the maintainer rules them |
-| P1 | planner | SPEC / TASKS / ASSERTIONS from the ruled PROPOSAL |
+| P0 | research burst (ORCHESTRATOR "Research bursts") | DONE and RULED 2026-12-25 (section 0). There is no draft 5 (Q-T-1) |
+| P1 | planner | SPEC / TASKS / ASSERTIONS from the ruled PROPOSAL. The 8 FIX rows of the triage are requirements as far as they still have an object (Q-T-1). Cleanup and speed claims need evidence here (Q-T-5). Benchmark session 1 runs before this plan is written (Q-N23-2) |
 | P2 | coder + helper, then reviewer, then qa | `Tlsf.js`, `.d.ts`, node:test suites from the ASSERTIONS, torture harness |
 | P3 | measurement | B/op lanes (alloc-per-op), O(1) witness, fragmentation report; numbers enter docs only from this cycle's logs |
 | P4 | CI | push matrix + nightly fuzz/soak workflow |
-| P5 | release 0.1.0 | README, llms.txt, CHANGELOG, LICENSE; version in three places |
+| P5 | release 1.0.0 (Q-P-12 point 10) | README, llms.txt, CHANGELOG, LICENSE; version in three places |
 
-The draft files are deleted or folded into P2 output. They never ship.
+Draft 4 stays in the repository as research (Q-U1). The other draft files are deleted or folded into P2 output. None of them
+ships. `@zakkster/lite-utils` is a devDependency at an exact version; `dependencies` stays empty.
 
 ## 8. Reading-list findings (2026-11-10) -- input for P0
 
@@ -278,3 +354,22 @@ Also fixed: an early throw in `draft3-check.mjs` left its temp directory behind,
 not load, or that crashed with an error of its own, was counted as killed. Checked and not a problem: the counters
 leave the Smi range at 2^31 on node (measured on v26.8.2), not at 2^30 as the review said (2^30 is the 31-bit-Smi
 limit in Chrome), and section 10 already showed 0 GCs past 2^31.
+
+### 10.2 Draft 4 (2026-12-15)
+
+Source: the maintainer's own audit of draft 3, then a read and runs by the maintainer's Learning session (node
+v26.8.2). The allocator changed only at word 0 (F-22), plus comments and the class name; the rest is in the check and
+race scripts. F-11, F-15, F-16, F-17, F-21 and the shared-tag limit (section 10) are unchanged and still open for P0.
+
+| id | finding | rating | state |
+|---|---|---|---|
+| F-22 | **`reset()` wrote and `_walk()` read word 0 with plain accesses** while a constructor in another worker may touch the same word with Atomics. On a SharedArrayBuffer that is a data race (ECMA-262 29.9). | MINOR (memory model) | fixed: every word-0 access uses Atomics; a source check in section 9 and two mutants (`reset-plain-store`, `walk-plain-load`) pin it |
+| F-23 | **The GC gate could miss objects that V8 pretenures**: they go to old space and cause no scavenge. Probe: without `--no-allocation-site-pretenuring` the new `pretenured-allocates` mutant shows 0 GCs; with it, 27. | SIGNIFICANT (gate teeth) | fixed: the flag is pinned and asserted in the child process; the mutant is the control |
+| F-24 | **The GC gate fed `statsInto` same-realm arrays only.** | MINOR (gate coverage) | fixed: the window cycles same-realm and cross-realm Float64Array / Int32Array; two must-fail mutants (`statsInto-xrealm-*`) show 0 GCs if the cross-realm arrays are taken out |
+| F-25 | **`draft3-race.mjs` blocked its main thread while it waited for the start gate**, so a worker that died early was noticed only at the 20 s deadline. | MINOR (test harness) | fixed: the wait yields and aborts on the first worker error; fewer than 20 rounds is refused up front |
+
+Runs on draft 4 (node v26.8.2, untimed, one run each, host PRELIMINARY): `draft4-check.mjs` ok on the 4 default seeds
+(1,088 checks) and on seed 777 (923 checks); the real module shows 0 GCs and all 28 GC mutants show more than 0; the
+fuzz totals equal draft 3's. `draft4-race.mjs` ok: 0 of 3000 real rounds without exactly one winner, against 236
+control rounds with two or more (run before the last header-comment edit; the code is the same). Not run: Linux,
+hosted CI, hosts with few cores.

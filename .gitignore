@@ -9,3 +9,5 @@
 
 .DS_Store
 .idea/
+# reports for other projects (drafts, posted by hand)
+/Contributing/
