@@ -288,7 +288,11 @@ return at once when nothing can move (Q-N21-4); "call it until it returns 0" (Q-
 applies only with a node count as the limit); the WebGPU example copies through a second buffer (Q-N17-4). Only
 recommended, not ruled: a budget in units beside the one in moves (Q-N16-4). Seven traps are in B24. **Law** 11.
 **Binds now:** the first README must say that a later version may move blocks when the caller asks, else adding it is a
-major version. **Reopen only with** a named consumer, or a load long after a peak where moving matters.
+major version. **Reopen only with** a named consumer, or a load long after a peak where moving matters. **Added
+2026-12-26 (session V; RULED, Q-V-7):** the two halves are ruled apart. Moving blocks: still no consumer. A way back
+from `grow` without moving: molstar has the load and its own code (`range-allocator.ts`, `end` and `shrink`, at
+923502c11a). Not now; a `shrink(length)` down to the end of the last block can come in a minor version. How much it
+gives back was not measured.
 
 **A13. `resize` and `realloc`: PARKED (RULED 2026-12-25, Q-P-7).** **Reason:** no named consumer, and none of the three
 engines read by N3 resizes in place. A moving `realloc` cannot exist, because the class copies nothing. `resize` in
@@ -353,6 +357,22 @@ when a `free` is cut, so its block limit would need an exception to Q-P-2. A che
 and `sizeOf`, was never timed. **Law** near 4. **Evidence:** `.handoff/research/tlsf/formsab/logs/verdict.txt`, one
 valid run of 15 rounds, node v26.8.2, darwin-arm64, host QUIET at the start. **Reopen only with** a defect in form f,
 or a timing of the finished engine that is worse than D21 accepts.
+
+**A20. A GPU class as an export (owns a WebGL2 or WebGPU buffer, grows, uploads, releases): PARKED as a recipe (RULED
+2026-12-26, Q-V-1).** **Reason:** eight JavaScript projects and Bevy have the need and wrote their own code; nobody was
+found who asks for a package, and they differ in what a class would have to fix (one growing buffer or pages, reuse at
+once or after the submit). Six of the eight wrote their own range allocator, five of them call it `RangeAllocator`: the
+cut of 1.0.0 is right. **Instead:** after 1.0.0 V's draft goes into the repository as one tested file, not in `exports`
+and not in the npm package. **Law** 11. **Evidence:** `.handoff/research/tlsf/gpu3/HANDBACK.md`, draft 075012e2,
+`logs/check-run7.txt`, `out/run6.json` (one Apple M4 Pro, Chrome 156). **Reopen only with** someone outside, or a
+second use of our own, that would import it as it is.
+
+**A21. Fences before a range is reused: NOT NEEDED (session V, 2026-12-26).** **Reason:** a draw submitted before the
+range was freed keeps its data, because `submit` and `writeBuffer` act on one queue in order; read from the
+specification, which has no sentence that says so in so many words. 100 of 100 reuses in one task gave the right
+picture on both APIs; whether a draw was still unfinished was not measured. What must be waited for is the caller's own
+submit. **Law** 11. **Evidence:** `gpu3/RESEARCH.md`, `out/run6.json`. **Reopen only with** several queues or
+persistent mapping in WebGPU.
 
 ---
 
@@ -796,6 +816,39 @@ logs name `for` lines. **Law** 7, 12. **Rule:** "no call after the first store" 
 to it (form f has both); a stack-limit result names its tier and table size. **Gate:** I05 and E3's stack lane, with a
 large `maxBlocks`. **Evidence:** `.handoff/evidence/2026-12-25-torn-reset/`, `.handoff/h/logs/h5-reset-edge.txt`.
 
+**C30. A rule fixed in advance can ask the wrong question (2026-12-26, V).** V's first rung asked for a named need,
+where law 11 asks for a named consumer, and V then read its own rule as "build" without a written answer to the last
+rung. Its reviewer caught both. **Law** 11. **Rule:** a decision rule quotes the law it applies, and every rung has its
+written answer before the rule is read. **Evidence:** `gpu3/INTAKE.md`, `gpu3/HANDBACK.md`, "Review".
+
+**C31. "No error" from a lost WebGPU device does not mean "it worked" (2026-12-26, V).** `createBuffer` still returns
+an object there and `popErrorScope` answers null. **Law** 12. **Rule:** ask for the lost device as well as for the
+error. **Evidence:** specification, and Chrome 156 in `gpu3/out/run6.json`.
+
+**C32. A planted fault can make a promise hang, and the check then ends without a red line (2026-12-26, V).** Node
+exits with code 13 and the list of faults is just shorter. **Law** 8. **Rule:** every wait in an asynchronous check has
+an end, and the number of faults reported is compared with the number planted. **Evidence:** `gpu3/logs/check-run2.txt`
+to `check-run4.txt`.
+
+**C33. On Adreno phones a WebGL2 buffer loses what a GPU copy put into it, when a draw and then an upload follow
+(2026-12-26, three runs by the maintainer).** Honor ALI-NX1, Android 15, Chrome 159.0.8154.112, ANGLE on OpenGL ES,
+Adreno 710, driver 0615.98. Growing by `copyBufferSubData` with a draw between the uploads left 6,721,520 of 33,771,808
+bytes zero, in every round, `getError()` 0. **What the numbers show:** one rule gives all 15 stops of page 2, old and
+new buffer, to the byte: the first `bufferSubData` behind a draw, into a buffer that was filled by a copy, wipes all
+that was in it before; buffers up to 7,812,512 bytes do it, from 9,765,648 on they do not. So the later copy is
+innocent, which is why `finish()` before it, smaller pieces, a wait and another framebuffer did not help. Clean: no
+draws, one upload and draw per frame, `flush()` behind every draw, a new upload in place of the copy; also one draw and
+one copy without an upload behind. Clean on ARM Mali-G52, Apple GPU, Apple M4 Pro. **Seen by others:** oxygen (Adreno
+830), textscene-inspector pull request 2938 (Adreno 840, 2026-12-22); both blame the copy out of a buffer in use.
+**Then shown in its shortest form** on the same phone (`adreno/repro.html`): copy, one draw, 64 KiB uploaded into the
+end; 0.125 to 7.9375 MiB lose all the copied data, 8 MiB and more nothing; 1 KiB instead of 64 KiB is harmless; without
+the draw, without the upload, without the copy, or with a `flush()` behind the copy or the draw it is right. **Not
+shown:** what the driver does inside, index buffers, WebGPU, other models. **Law** 7, 12. **Rule:** no GPU copy to grow
+a WebGL2 buffer; `flush()` was clean on one phone, which is no promise; a check draws between the uploads and reads
+back once; a first explanation is held against every number before it is written down (mine, "the copy loses data", did
+not explain a damaged OLD buffer). **Evidence:** `.handoff/research/tlsf/adreno/results/`, 091328, 092843 and 094045;
+reported to ANGLE as https://issues.angleproject.org/issues/600579754.
+
 ---
 
 ## D. Process and doc-truth lessons
@@ -1007,6 +1060,29 @@ no such fallback, so there is none. **Binds:** session M times the finished engi
 say that the protection costs nothing. **Q-P-8, REPORTED:** getters cost about 1.1 ns per read of all six numbers, at
 most 0.4% elsewhere. **Law** 10. **Evidence:** `.handoff/research/tlsf/formsab/HANDBACK.md`, `out/verdict.jsonl`
 (b4ee0fbd).
+
+**D22. RULED 2026-12-26: the GPU follow-up (Q-V-1, Q-V-2, Q-V-5 to Q-V-7).** Asked by the main session in the question
+dialog; every answer was the recommended one. (1) "Tested recipe": A20. (2) "All five" points go into the README of
+1.0.0: on WebGPU wait until the new buffer is confirmed before copying and destroying the old one; after a lost device
+the allocator and its handles stay usable, and every live block is uploaded again at its old offset; an odd number of
+16-bit indices needs padding on WebGPU; the Adreno report; several allocators with one buffer each are pages. The
+README draft's "throw the old handles away" is right only for a reader who builds a new instance, so it stays with that
+condition, and the better way comes first. (3) "I test on a phone": the maintainer tests growing by `copyBufferSubData`
+on an Android phone with an Adreno GPU, on a page still to be written; until it has run, the README names the report
+and shows the way around it (upload again). Source: oxygen, `docs/bugfixes/adreno-arena-grow.md` at 3b14f71410, one
+project, one phone, read by the main session, not reproduced. First runs, the same day: no loss on an Android phone
+with ARM Mali-G52 (Chrome 159) and in Safari 27.2 on an Apple GPU, planted fault found in both; neither is an Adreno
+(`.handoff/research/tlsf/adreno/`). Then an Adreno 710 lost data: C33, D23. (4) "Neither for now": `shrink` (A12) and
+`reserve(offset, size)`, a range at a given place (pmndrs/bvh), are only noted. **Open, only for the recipe:** Q-V-3
+and Q-V-4. **Law** 11.
+
+**D23. RULED 2026-12-26, after C33: the README's WebGL2 example always uploads again when it grows (Q-V-5).** Asked in
+the question dialog; answer "Always upload again (Recommended)": "The example keeps a reference to every block's data
+and writes it into the new buffer. [...] The price: the caller keeps the data in memory and must not change it while
+the block is live. One sentence says why there is no GPU copy, naming Adreno 710 (our run) and 830 (the outside
+report)." Refused: keep the copy with a warning; no growing in the example. **Binds:** session D (README example, and
+the fake `gl` in `test/docs.test.mjs` that runs it); the later recipe (A20), whose draft 075012e2 copies in WebGL2
+`grow()`. WebGPU is not touched by this. **Law** 12.
 
 ---
 
