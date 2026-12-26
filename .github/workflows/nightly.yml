@@ -1,0 +1,91 @@
+# nightly.yml -- lite-tlsf, once a day: the fuzz with a FRESH seed per run, and a long soak.
+# DETERMINISTIC tier, nothing is timed.
+# The seed is printed and saved as an artifact BEFORE the test starts, so a run that is killed can be replayed too:
+#   TLSF_SEED=<n> npm run fuzz        TLSF_SEED=<n> TLSF_OPS=100000000 npm run soak
+# Never a required check. GitHub runs a schedule only from the default branch and pauses it after 60 days
+# without activity.
+# No npm ci and no npm cache: .gitignore excludes package-lock.json, and both need it.
+# The direct dev dependencies are pinned exactly.
+
+name: nightly
+
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+    inputs:
+      seed:
+        description: replay this seed (1 to 2147483646); empty = a fresh one
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  random:
+    name: ${{ matrix.lane }} (${{ matrix.os }}, node ${{ matrix.node }})
+    runs-on: ${{ matrix.os }}
+    # a first guess; set it from the wall times of the first run
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: [fuzz, soak]
+        os: [ubuntu-latest, macos-latest]
+        node: ['22', '24', '26']
+        exclude:
+          - { lane: soak, node: '22' }
+          - { lane: soak, node: '24' }
+    steps:
+      - name: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: setup node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ matrix.node }}
+          check-latest: true
+      # the input goes through the environment, never into the script text;
+      # anything but a plain number in range stops the job
+      - name: seed
+        env:
+          ASKED: ${{ inputs.seed }}
+        run: |
+          seed="$ASKED"
+          if [ -z "$seed" ]; then seed="$(node -p 'require("node:crypto").randomInt(1, 2147483647)')"; fi
+          [[ "$seed" =~ ^[1-9][0-9]{0,9}$ ]] && [ "$seed" -le 2147483646 ] || { echo "bad seed"; exit 1; }
+          mkdir -p seed
+          printf 'TLSF_SEED=%s\nlane=%s\nnode=%s\nplatform=%s\ncommit=%s\n' \
+            "$seed" "${{ matrix.lane }}" "$(node --version)" "$(node -p 'process.platform + " " + process.arch')" \
+            "$GITHUB_SHA" | tee seed/seed.txt
+          echo "TLSF_SEED=$seed" >> "$GITHUB_ENV"
+      - name: save the seed
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: seed-${{ matrix.lane }}-${{ matrix.os }}-node${{ matrix.node }}-attempt${{ github.run_attempt }}
+          path: seed/seed.txt
+          if-no-files-found: error
+          retention-days: 90
+      - name: npm install
+        run: npm install --ignore-scripts --no-package-lock --no-audit --no-fund
+      - name: npm run fuzz
+        if: matrix.lane == 'fuzz'
+        run: npm run fuzz
+      - name: npm run soak (1e8 operations)
+        if: matrix.lane == 'soak'
+        env:
+          TLSF_OPS: '100000000'
+        run: npm run soak
+      - name: how to replay
+        if: failure()
+        run: echo "::error::replay with TLSF_SEED=$TLSF_SEED npm run ${{ matrix.lane }}"

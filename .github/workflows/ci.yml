@@ -1,0 +1,110 @@
+# ci.yml -- lite-tlsf, every push and pull request. DETERMINISTIC tier only: no step here is timed.
+# Matrix: node 22 / 24 / 26 x ubuntu / macos (engines node >= 22). npm test and torture run in every cell.
+# npm run verify adds typings, the d8 lane, the closed search, import-audit and the bytecode budget. It runs on node
+# 26.8.2, the exact version of the budget's record. The test job takes the runner's 22, 24 and 26, where row O05
+# skips by name if that version has no record.
+# Hosted runners have no d8, so the d8 lane prints D8 SKIP; that line is not a pass. The release sets TLSF_REQUIRE_D8=1.
+# No npm ci and no npm cache: .gitignore excludes package-lock.json, and both need it.
+# The direct dev dependencies are pinned exactly.
+
+name: ci
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# a run on the default branch is never cancelled by a newer one
+concurrency:
+  group: >-
+    ${{ github.workflow }}-${{ github.ref_name == github.event.repository.default_branch && github.run_id
+    || github.ref }}
+  cancel-in-progress: ${{ github.ref_name != github.event.repository.default_branch }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  test:
+    name: test (${{ matrix.os }}, node ${{ matrix.node }})
+    runs-on: ${{ matrix.os }}
+    # a first guess; set it from the wall times of the first run
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+        node: ['22', '24', '26']
+    steps:
+      - name: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: setup node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ matrix.node }}
+      - name: provenance
+        run: |
+          node --version
+          npm --version
+          node -p "process.arch + ' ' + process.versions.v8"
+          uname -a
+      - name: npm install
+        run: npm install --ignore-scripts --no-package-lock --no-audit --no-fund
+      - name: npm test
+        run: npm test
+      - name: npm run torture
+        run: npm run torture
+
+  verify:
+    name: verify (${{ matrix.os }}, node ${{ matrix.node }})
+    runs-on: ${{ matrix.os }}
+    # a first guess; set it from the wall times of the first run
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+        # exact, and recorded in scripts/budget.json: the bytecode budget gives NO VERDICT on any other version
+        node: ['26.8.2']
+    steps:
+      - name: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: setup node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ matrix.node }}
+      - name: npm install
+        run: npm install --ignore-scripts --no-package-lock --no-audit --no-fund
+      - name: npm run verify
+        run: npm run verify
+
+  import-audit:
+    name: import-audit (${{ matrix.os }}, node 24)
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - name: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: setup node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+      - name: npm install
+        run: npm install --ignore-scripts --no-package-lock --no-audit --no-fund
+      - name: npm run import-audit
+        run: npm run import-audit

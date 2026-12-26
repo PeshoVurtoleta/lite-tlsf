@@ -1,0 +1,80 @@
+{
+  "name": "@zakkster/lite-tlsf",
+  "version": "1.0.0",
+  "description": "Zero-dependency range allocator (TLSF, metadata outside): hands out ranges of a length in your own units and never touches the memory. For GPU buffers and WebAssembly regions.",
+  "author": "Zahary Shinikchiev <shinikchiev@yahoo.com>",
+  "license": "MIT",
+  "type": "module",
+  "main": "./Tlsf.js",
+  "module": "./Tlsf.js",
+  "types": "./Tlsf.d.ts",
+  "exports": {
+    ".": {
+      "types": "./Tlsf.d.ts",
+      "node": "./Tlsf.js",
+      "import": "./Tlsf.js",
+      "default": "./Tlsf.js"
+    }
+  },
+  "files": [
+    "Tlsf.js",
+    "Tlsf.d.ts",
+    "llms.txt",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test \"test/*.test.mjs\"",
+    "test:types": "node test/types/check.mjs",
+    "torture": "node --expose-gc --no-concurrent-recompilation --single-threaded-gc --min-semi-space-size=1 --max-semi-space-size=1 test/torture.mjs",
+    "torture:d8": "node scripts/d8-gc.mjs",
+    "closure": "node scripts/closure.mjs 10",
+    "import-audit": "node scripts/import-audit.mjs Tlsf.js",
+    "budget": "node scripts/budget.mjs",
+    "soak": "node scripts/soak.mjs",
+    "fuzz": "node --test test/fuzz.test.mjs",
+    "verify": "npm test && npm run test:types && npm run torture && npm run torture:d8 && npm run closure && npm run import-audit && npm run budget"
+  },
+  "keywords": [
+    "tlsf",
+    "allocator",
+    "range-allocator",
+    "suballocation",
+    "offset-allocator",
+    "free-list",
+    "webgl",
+    "webgpu",
+    "webassembly",
+    "gpu-buffer",
+    "zero-gc",
+    "typed-array",
+    "zero-dependency"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "devDependencies": {
+    "@zakkster/lite-gc-profiler": "1.16.0",
+    "@zakkster/lite-leak": "1.10.0",
+    "@zakkster/lite-signal": "1.5.2",
+    "@zakkster/lite-utils": "1.8.0",
+    "typescript": "7.0.2"
+  },
+  "homepage": "https://github.com/PeshoVurtoleta/lite-tlsf#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/PeshoVurtoleta/lite-tlsf.git"
+  },
+  "bugs": {
+    "url": "https://github.com/PeshoVurtoleta/lite-tlsf/issues"
+  },
+  "funding": {
+    "type": "github",
+    "url": "https://github.com/sponsors/PeshoVurtoleta"
+  }
+}

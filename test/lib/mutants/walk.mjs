@@ -1,0 +1,47 @@
+// Mutants of the structure check: rows W01 .. W30 on walk.mjs, one complaint switched off each. W00 on the build.
+// An entry is described in ../mutants.mjs. MIT (c) Zahary Shinikchiev <shinikchiev@yahoo.com>
+const off = (row, call, name = "walk-no-" + row) => ({ row, name, on: "walk",
+    edits: [["found(" + call, "void (" + call]], rx: new RegExp("^" + row + ": the check accepts ") });
+
+export default [
+    off("W01", '"sentinel tag is'),
+    off("W02", '"sentinel offset'),
+    off("W03", '"spare list broken'),
+    off("W04", '"spare node " + n + " has a live handle"'),
+    off("W07", '"block chain broken'),
+    off("W08", '"block back link'),
+    off("W09", '"first block starts'),
+    off("W10", '"block " + b + " has size "'),
+    off("W11", '"handle of live block'),
+    off("W13", '"two free blocks'),
+    off("W14", '"sentinel names'),
+    off("W15", 'live + " live blocks, the counter'),
+    off("W16", 'free + " free blocks, the counter'),
+    off("W17", 'units + " free units, the counter'),
+    off("W18", '"_fl has a bit'),
+    off("W19", '"_sl is wrong'),
+    off("W20", '"_fl is wrong'),
+    off("W21", '"free list " + i + " holds'),
+    off("W22", '"free list back link'),
+    off("W23", '"a block of "'),
+    off("W24", 'listed + " of "'),
+    off("W25", '"node " + i + " is lost'),
+    off("W26", '"next handle of node'),
+    off("W27", 'dead + " worn-out nodes, the counter'),
+    off("W28", '"_maxBlocks is'),
+    off("W28", 'live + " live blocks are more', "walk-no-W28-live"),
+    off("W29", '"spare node " + n + " is worn out"'),
+    off("W30", '"table lengths differ"'),
+    off("W30", '"_ib or _mask is wrong', "walk-no-W30-ib"),
+    // only the nodes that are nowhere are counted, not those that still carry a free range
+    { row: "W27", name: "carriers-not-counted", on: "walk", edits: [["if (tag === DEAD) { dead++; continue; }",
+        "if (tag === DEAD) { if (role[i] === 0) dead++; continue; }"]],
+    rx: /^W27: a worn-out node with a free range is not clean/ },
+    { row: "W28", name: "rounded-down", on: "walk", edits: [["Math.ceil(dead / 2)", "Math.floor(dead / 2)"]],
+        rx: /^W28: 1 worn-out nodes .* is not clean/ },
+    // real faults of an allocator have to reach the check through valid calls
+    { row: "W00", name: "back-link-lost", edits: [["        prev[right] = m;\n", ""]],
+        rx: /^W00: seed .* after free: walk: / },
+    { row: "W00", name: "grow-not-listed", edits: [["        heads[ti] = n;\n", ""]],
+        rx: /^W00: seed .* after grow\(\d+\): walk: / },
+];
