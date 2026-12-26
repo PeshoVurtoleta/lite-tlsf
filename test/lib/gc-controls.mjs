@@ -23,6 +23,9 @@ const FREE = "        const ti = classOf(off[right] - start);\n";
 const GROW = "        const n = wide ? last : this._spare;\n";
 const LATE = "        return n;\n";
 const STEP = "        while (n !== 0 && this._size(n) < size) n = fnext[n];\n";
+const IS_LIVE = "    isLive(handle) {";
+const ENDS = "        let t = tag[i];\n"; // in rebuild, as the next one
+const NONE = "    const li = any === 0 ? 0 : classOf(length);\n";
 const walkHit = (op) => before(LATE, "n !== 0 && this._size(n) " + op + " size");
 const full = (method) => ["return this._refuse(\"" + method + "\");", "{ " + SINK + " return this._refuse(\"" +
     method + "\"); }"];
@@ -37,6 +40,13 @@ export const CONTROLS = [
         edit: before(NO_SPACE, "f === 0 && size <= this._freeUnits && this._heads[classOf(size)] === 0") },
     { name: "gc-walk-miss", exit: "alloc:walk-miss", lanes: ["alloc-walk-miss"],
         edit: before(NO_SPACE, "f === 0 && size <= this._freeUnits && this._heads[classOf(size)] !== 0") },
+    { name: "gc-walk-one", exit: "alloc:walk-one", lanes: ["alloc-walk-one"],
+        edit: before(NO_SPACE, "f === 0 && size <= this._freeUnits && this._heads[classOf(size)] !== 0 && " +
+            "this._fnext[this._heads[classOf(size)]] === 0") },
+    { name: "gc-walk-middle", exit: "alloc:walk-middle", lanes: ["alloc-walk-middle"],
+        edit: before(CARVE, "fprev[f] !== 0 && fnext[f] !== 0") },
+    { name: "gc-worn-range", exit: "alloc:worn-range", lanes: ["alloc-worn-range"],
+        edit: before(CARVE, "gap === 0 && rest === 0 && tag[f] === DEAD") },
     { name: "gc-free-alone", exit: "free:none", edit: before(FREE, "!pfree && !nfree"),
         lanes: ["alloc-exact"] },
     { name: "gc-free-merges-prev", exit: "free:prev", edit: before(FREE, "pfree && !nfree"),
@@ -45,10 +55,18 @@ export const CONTROLS = [
         lanes: ["alloc-split"] },
     { name: "gc-free-merges-both", exit: "free:both", edit: before(FREE, "pfree && nfree"),
         lanes: ["free-both"] },
+    { name: "gc-free-both-linked", exit: "free:both-linked", lanes: ["free-both-linked"],
+        edit: before(FREE, "pfree && nfree && fprev[nx] === pv") },
+    { name: "gc-free-last-handle", exit: "free:last-handle", edit: before(FREE, "ended === DEAD"),
+        lanes: ["free-last-handle", "free-last-handle-side", "alloc-worn-range"] },
+    { name: "gc-free-next-worn", exit: "free:next-worn", lanes: ["free-last-handle"],
+        edit: before(FREE, "pfree && nfree && tag[nx] === DEAD") },
     { name: "gc-offset", exit: "read:offsetOf", edit: inside("    offsetOf(handle) {"), lanes: ["read-offset"] },
     { name: "gc-size", exit: "read:sizeOf", edit: inside("    sizeOf(handle) {"), lanes: ["read-size"] },
     { name: "gc-grow-widens", exit: "grow:last-free", lanes: ["grow-last-free"],
         edit: before(GROW, "wide && fprev[last] === 0") },
+    { name: "gc-grow-widens-head", exit: "grow:last-head", lanes: ["grow-last-head"],
+        edit: before(GROW, "wide && fprev[last] === 0 && fnext[last] !== 0") },
     { name: "gc-grow-widens-behind", exit: "grow:last-behind", lanes: ["grow-last-behind"],
         edit: before(GROW, "wide && fprev[last] !== 0") },
     { name: "gc-grow-new-node", exit: "grow:last-live", edit: before(GROW, "!wide"), lanes: ["grow-last-live"] },
@@ -77,6 +95,16 @@ export const CONTROLS = [
     { name: "gc-walk-second-step", exit: "alloc:walk-deep", lanes: ["alloc-walk-deep"],
         edit: [STEP, STEP.replace("n = fnext[n];", "{ n = fnext[n]; if (n !== 0) " + SINK + " }")] },
     { name: "gc-is-live", exit: "read:isLive", edit: inside("    isLive(handle) {"), lanes: ["read-is-live"] },
+    { name: "gc-is-live-negative", exit: "read:isLive-negative", lanes: ["read-is-live-other"],
+        edit: [IS_LIVE, IS_LIVE + " if (typeof handle === \"number\" && handle <= 0) " + SINK] },
+    { name: "gc-is-live-no-number", exit: "read:isLive-no-number", lanes: ["read-is-live-other"],
+        edit: [IS_LIVE, IS_LIVE + " if (typeof handle !== \"number\") " + SINK] },
+    { name: "gc-reset", exit: "reset:live", lanes: ["reset-live"],
+        edit: ["    reset() {", "    reset() { if (this._liveBlocks !== 0) " + SINK] },
+    { name: "gc-reset-last-handle", exit: "reset:last-handle", lanes: ["reset-last-handle"],
+        edit: [ENDS, ENDS + "        if (t >= MAX_HANDLE - mask) p.sink = { a: 1 };\n"] },
+    { name: "gc-reset-length-0", exit: "reset:length-0", lanes: ["reset-length-0"],
+        edit: [NONE, NONE + "    if (any === 0) p.sink = { a: 1 };\n"] },
     { name: "gc-get-length", exit: "read:length", edit: inside("    get length() {"), lanes: ["read-length"] },
     { name: "gc-get-used-units", exit: "read:usedUnits", edit: inside("    get usedUnits() {"),
         lanes: ["read-used-units"] },
@@ -117,6 +145,10 @@ const DEAD_HANDLE = "function throwHandle(p, op, v) {\n";
 /** One small object per refused handle, and nothing for a call that succeeds. */
 export const KEEPS_REFUSED = { name: "keeps-refused-handles", edit: [DEAD_HANDLE, "const KEPT = [];\n" + DEAD_HANDLE +
     "    KEPT.push({ op, v });\n"] };
+const BAD_ARGUMENT = "function throwArg(p, op, what, v) {\n";
+/** The same for every refused argument. */
+export const KEEPS_BAD_ARGUMENTS = { name: "keeps-refused-arguments", edit: [BAD_ARGUMENT, "const KEPT = [];\n" +
+    BAD_ARGUMENT + "    KEPT.push({ what, v });\n"] };
 
 /** Collections that a control must show in the window of its lane. Fewer = the lane is blind on that exit. */
 export const CONTROL_MIN = 2;

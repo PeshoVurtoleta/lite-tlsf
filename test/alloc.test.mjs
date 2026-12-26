@@ -4,8 +4,8 @@
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { BOX, CONTROLS, CONTROL_MIN, KEEPER, KEEPS_RECORDS, KEEPS_REFUSED, KEEPS_TABLES, KEEPS_TIMER,
-    pool, run, runLane } from "./lib/gc-controls.mjs";
+import { BOX, CONTROLS, CONTROL_MIN, KEEPER, KEEPS_BAD_ARGUMENTS, KEEPS_RECORDS, KEEPS_REFUSED, KEEPS_TABLES,
+    KEEPS_TIMER, pool, run, runLane } from "./lib/gc-controls.mjs";
 import { EXITS, LANES, drive } from "./lib/lanes.mjs";
 import { applyEdits, variantFile } from "./lib/make.mjs";
 import { MODULE, SUBJECT } from "./lib/subject.mjs";
@@ -49,6 +49,7 @@ test("Z03 no collection in grow, behind a free and behind a live last range", (t
 test("Z05 no collection in allocAligned with and without a gap, its fallback, its -1", (t) => noCollections("Z05", t));
 test("Z06 no collection in a refusal with -2", (t) => noCollections("Z06", t));
 test("Z09 no collection in the walk of the own class, isLive and the six numbers", (t) => noCollections("Z09", t));
+test("Z10 no collection in reset and at the last handle of an entry", (t) => noCollections("Z10", t));
 
 test("lanes: every exit has a lane and a control, every lane has a control", () => {
     const id = "lanes", source = readFileSync(SUBJECT, "utf8");
@@ -56,7 +57,7 @@ test("lanes: every exit has a lane and a control, every lane has a control", () 
     must(new Set(CONTROLS.map((c) => c.name)).size === CONTROLS.length, id, "two controls with one name");
     for (const l of LANES) {
         for (const e of l.exits) must(EXITS.includes(e), id, l.name + " names an unknown exit " + e);
-        must(["Z01", "Z03", "Z05", "Z06", "Z09"].includes(l.row), id, l.name + " belongs to no row: " + l.row);
+        must(["Z01", "Z03", "Z05", "Z06", "Z09", "Z10"].includes(l.row), id, l.name + " belongs to no row: " + l.row);
     }
     for (const e of EXITS) {
         must(LANES.some((l) => l.exits.includes(e)), id, "no lane takes " + e);
@@ -68,7 +69,7 @@ test("lanes: every exit has a lane and a control, every lane has a control", () 
     }
     for (const l of LANES) must(CONTROLS.some((c) => c.lanes.includes(l.name)), id, "no control proves " + l.name);
     // Every quoted text occurs once in the build under test. All that do not are named together.
-    const lost = [...CONTROLS, BOX, KEEPER, KEEPS_RECORDS, KEEPS_REFUSED, KEEPS_TABLES,
+    const lost = [...CONTROLS, BOX, KEEPER, KEEPS_BAD_ARGUMENTS, KEEPS_RECORDS, KEEPS_REFUSED, KEEPS_TABLES,
         KEEPS_TIMER].filter((c) => {
         try { return applyEdits(source, [c.edit], c.name) === source; } catch { return true; }
     });
@@ -93,6 +94,7 @@ test("lanes: each proves that it took its exit on every step, and that proof can
             allocAligned(n, a) { return muted ? -3 : super.allocAligned(n, a); }
             free(h) { if (!muted) super.free(h); }
             grow(n) { if (!muted) super.grow(n); }
+            reset() { if (!muted) super.reset(); }
             offsetOf(h) { return muted ? -3 : super.offsetOf(h); }
             sizeOf(h) { return muted ? -3 : super.sizeOf(h); }
             isLive(h) { return muted ? false : super.isLive(h); }

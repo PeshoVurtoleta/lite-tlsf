@@ -118,4 +118,30 @@ test("O02 a call whose first search hits touches at most 80 table entries, one t
     t.diagnostic("the walk past " + n + " ranges: " + touches + " table entries");
 });
 
-test("O03 allocAligned and grow touch at most 80 table entries", (t) => withinCap("O03", ["allocAligned", "grow"], t));
+/** grow with the last range in the class of n others: as a new range, as the head of the list, and behind the head. */
+function growInFullClass(id, n) {
+    const a = manyOfOneClass(id, n), last = () => a._prev[0];
+    must(a.alloc(n + 512) > 0, id, "set-up: the free rest at the end was not taken");
+    const grow = (by, what) => {
+        let touches = 0;
+        const w = watch(a, () => { touches++; });
+        a.grow(a.length + by);
+        w.stop();
+        must(touches > 0 && touches <= CAP, id, "grow touched " + touches + " table entries as it " + what +
+            " the class of " + n + " other ranges, want 1 .. " + CAP);
+    };
+    grow(128, "added a range to");
+    must(a._heads[classRef(128)] === last(), id, "set-up: the last range is not the head of the class");
+    grow(1, "widened the head of");
+    const h = a.alloc(129), g = a.alloc(128); // the last range whole, then one of the others
+    a.free(h);
+    a.free(g);
+    must(a._tag[last()] < 0 && a._fprev[last()] !== 0, id, "set-up: the last range is not behind the head");
+    grow(1, "widened a range inside");
+    walk(a, id);
+}
+
+test("O03 allocAligned and grow touch at most 80 table entries", (t) => {
+    withinCap("O03", ["allocAligned", "grow"], t);
+    for (const n of SIDES) growInFullClass("O03", n);
+});

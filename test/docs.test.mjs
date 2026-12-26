@@ -98,7 +98,8 @@ const S = [
     ["DS-25", "A05", "",
         /NO_SPACE \(-1\)[^.]{0,40}allocAligned[^.]{0,40}1\/32 or more larger than size \+ align - 1/,
         "NO_SPACE (-1) from allocAligned: no free range is 1/32 or more larger than size + align - 1."],
-    ["DS-26", "A17", "", /after a block is freed, alloc with that block's size does not return -1/,
+    ["DS-26", "A17", "",
+        /after a block is freed, alloc with that block's size does not return -1 if it is the next call/,
         "After a block is freed, alloc with that block's size does not return -1 if it is the next call."],
     ["DS-27", "G05", "",
         /same holds after grow when the free range at the end (can hold|is large enough for) the request/,
@@ -284,6 +285,14 @@ const CONSTANT = new RegExp("\\bO\\(1\\)|\\bconstant[- ]time\\b|(?<!at the )\\bs
 const HANDED_ON = /^[\s*>#|/-]*(?:and )?(?:so (?:is|does|are|do)\b|the same (?:holds|goes|applies|is true)\b)/i;
 /** Sentences, and the lines of the code blocks: a comment there is read as well. */
 const claims = (text) => [...sentences(text), ...fences(text).flatMap(([, code]) => code.split("\n"))];
+/** What else ships and can claim something: the changelog, the comments of the source, the line that npm shows. */
+function alsoShipped(id) {
+    const source = readFileSync(SUBJECT, "utf8").match(/\/\*[\s\S]*?\*\/|\/\/[^\n]*(?:\n *\/\/[^\n]*)*/g) ?? [];
+    const out = [["Tlsf.js", source.join("\n\n").replace(/^ *(?:\/\*\*?|\*\/|\*|\/\/) ?/gm, "")],
+        ["package.json", JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")).description]];
+    if (DOCS === ROOT || existsSync(join(DOCS, "CHANGELOG.md"))) out.push(["CHANGELOG.md", doc(id, "CHANGELOG.md")]);
+    return out;
+}
 function checkClaims(name, text) {
     if (/^(README|llms)/.test(name)) {
         must(ALLOCATION.test(prose(text)), "D06", name + " lacks the allocation sentence");
@@ -307,9 +316,7 @@ function checkClaims(name, text) {
 
 test("D06 the allocation sentence is the ruled one, and O(1) is claimed only as ruled", () => {
     const texts = [["README.md", doc("D06", "README.md")], ["llms.txt", doc("D06", "llms.txt")],
-        ["Tlsf.d.ts", doc("D06", "Tlsf.d.ts", ROOT)]];
-    if (DOCS === ROOT || existsSync(join(DOCS, "CHANGELOG.md")))
-        texts.push(["CHANGELOG.md", doc("D06", "CHANGELOG.md")]);
+        ["Tlsf.d.ts", doc("D06", "Tlsf.d.ts", ROOT)], ...alsoShipped("D06")];
     for (const [name, text] of texts) {
         checkClaims(name, text);
         for (const bad of ["It never allocates.", "`allocAligned` is O(1), counted, not timed.", "`free` is O(1).",
@@ -334,7 +341,7 @@ function checkInlining(name, text) {
 
 test("D08 no sentence on inlining without the name of its driver", () => {
     const texts = [["README.md", doc("D08", "README.md")], ["llms.txt", doc("D08", "llms.txt")],
-        ["Tlsf.d.ts", doc("D08", "Tlsf.d.ts", ROOT)]];
+        ["Tlsf.d.ts", doc("D08", "Tlsf.d.ts", ROOT)], ...alsoShipped("D08")];
     for (const [name, text] of texts) {
         checkInlining(name, text);
         refuses("D08", "a sentence without a driver",
@@ -347,7 +354,8 @@ function checkBytes(name, text) {
     const at = [...text].findIndex((c) => !/^[\x20-\x7e\t\n\u00d7\u00b5]$/.test(c));
     must(at < 0, "D02", name + " has the character U+" + (at < 0 ? "" :
         [...text][at].codePointAt(0).toString(16).padStart(4, "0")) + " at position " + at);
-    const tag = /<\/?(antml|function_calls|invoke|parameter)\b|antml:/.exec(text);
+    const tag = new RegExp("<\\/?(antml|function_calls|function_results|invoke|parameter|content|file_path|" +
+        "old_string|new_string)\\b|antml:").exec(text);
     must(tag === null, "D02", name + " has a stray tool tag " + tag?.[0]);
 }
 /** The files of package.json files[]. Tlsf.js is the build under test; the documents come from the docs folder. */

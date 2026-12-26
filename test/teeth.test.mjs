@@ -29,7 +29,7 @@ const ROWS = ("A01 A02 A03 A04 A05 A06 A07 A08 A09 A10 A11 A12 A13 A14 A15 A17 A
     "H01 H02 H03 H04 H05 H07 H08 H09 H11 H13 H14 H15 H16 H17 I01 I02 I04 I05 I06 M01 " +
     "N01 N02 N03 N04 N05 N06 N08 N09 N10 O01 O02 O03 O04 O05 S01 S03 " +
     "W00 W01 W02 W03 W04 W07 W08 W09 W10 W11 W13 W14 W15 W16 W17 W18 W19 W20 W21 W22 W23 W24 W25 W26 W27 W28 W29 W30 " +
-    "X01 X03 Z01 Z03 Z05 Z06 Z07 Z08 Z09").split(" ");
+    "X01 X03 Z01 Z03 Z05 Z06 Z07 Z08 Z09 Z10").split(" ");
 // Rows without a mutant: they judge documents and typings, and carry their broken copies inside. [file, text of it].
 const BUILT_IN = {
     D02: ["test/docs.test.mjs", 'refuses("D02", "an em dash in '],

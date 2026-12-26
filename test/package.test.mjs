@@ -260,6 +260,11 @@ function checkMatrix(yml) {
     must(!/^[ -]+(?:exclude|if|continue-on-error):/m.test(job[1]), "X03", "the test job leaves a cell or a step out");
 }
 
+/** npm test runs every test file; a shorter list would leave all jobs green. */
+function checkTestScript(p) {
+    must(p.scripts?.test === 'node --test "test/*.test.mjs"', "X03", "script test is " + p.scripts?.test);
+}
+
 /** The nightly run: a seed that reaches the fuzz through TLSF_SEED and is kept as an artifact. */
 function checkNightly(yml) {
     const want = (rx, what) => {
@@ -286,6 +291,10 @@ test("X03 the CI matrix has node 22, 24, 26 on ubuntu and macos and the source n
         const yml = read(CI), source = read(SUBJECT);
         checkMatrix(yml);
         checkSyntax(source);
+        const pkg = JSON.parse(read(PKG));
+        checkTestScript(pkg);
+        refuses("X03", "a test script that runs one file", () => checkTestScript({ ...pkg,
+            scripts: { ...pkg.scripts, test: "node --test test/oracle.test.mjs" } }), /^X03: script test is /);
         const nightly = read(NIGHTLY);
         checkNightly(nightly);
         refuses("X03", "a fuzz without the seed",

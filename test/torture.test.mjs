@@ -5,8 +5,8 @@ import { cpSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { CONTROLS, FLAGS, KEEPER, KEEPS_RECORDS, KEEPS_REFUSED, KEEPS_TABLES, KEEPS_TIMER, TORTURE, pool,
-    run } from "./lib/gc-controls.mjs";
+import { CONTROLS, FLAGS, KEEPER, KEEPS_BAD_ARGUMENTS, KEEPS_RECORDS, KEEPS_REFUSED, KEEPS_TABLES, KEEPS_TIMER, TORTURE,
+    pool, run } from "./lib/gc-controls.mjs";
 import { LANES } from "./lib/lanes.mjs";
 import { variantFile } from "./lib/make.mjs";
 import { SUBJECT } from "./lib/subject.mjs";
@@ -52,6 +52,7 @@ test("Z08 torture: dropped allocators are collected, no major collection in stea
         HEAP, /^retention: plain tracker size 4096, want 0/, BYTES("plain")]));
     await t.test("red when a list keeps one small object per allocator", control(KEEPS_RECORDS, [HEAP]));
     await t.test("red when a list grows only when a dead handle is refused", control(KEEPS_REFUSED, [HEAP]));
+    await t.test("red when a list grows only when an argument is refused", control(KEEPS_BAD_ARGUMENTS, [HEAP]));
     await t.test("red when one lane allocates", control(CONTROLS.find((c) => c.name === "gc-walk-split"), [
         /^lane alloc-walk-split: [1-9]\d* collections in /]));
 

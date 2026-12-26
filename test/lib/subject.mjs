@@ -1,4 +1,5 @@
-// The ONE file that names the build under test. Every test takes the class and its constants from here.
+// The ONE file that names the build under test. Every test takes the class and its constants from here, but for
+// boundary.test.mjs: it was written without the files of lib/ and reads TLSF_SUBJECT itself.
 // TLSF_SUBJECT=<absolute path> puts another build in its place, TLSF_WALK=<absolute path> another structure check
 // (mutants, child processes, revert checks). A value that is not an existing absolute path is an error, not a default.
 // MIT (c) Zahary Shinikchiev <shinikchiev@yahoo.com>

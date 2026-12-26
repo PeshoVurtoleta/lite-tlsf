@@ -10,8 +10,7 @@
 //   root, so a timer that keeps an allocator alive would be cured by this test. The trackers count allocators and not
 //   what they own; tables that stay behind show in the bytes of all array buffers, small objects in the used heap: the
 //   fourth batch of 4096 allocators may add 8 bytes for each (the first three compile and warm up). Each of them also
-//   refuses one dead handle, so a list that grows only in such a refusal shows as well; one in a refused argument
-//   does not.
+//   refuses one dead handle and one bad argument, so a list that grows only in such a refusal shows as well.
 // The lanes never share a process with phase 2: when the objects of one allocation site survive, V8 allocates later
 // ones in old space, where no scavenge counts them, and code that allocates on every step then reads minor 0.
 // Exit 0 ok, 1 FAIL, 2 NO VERDICT (wrong flags, a missing package, a GC observer that saw nothing or did not drain).
@@ -109,7 +108,7 @@ async function everything() {
 
     // ---- phase 2: retention --------------------------------------------------------------------------
     const CYCLES = 4096, MAX_ALIVE = 16, ROUNDS = 20, MAX_BYTES = CYCLES * 4, MAX_HEAP = CYCLES * 8;
-    let refused = 0;
+    let refused = 0, badArguments = 0;
     let made = 0; // never the same length twice: a cache with the length as its key has to grow in every batch too
     async function heapAfterBatch() {
         for (let i = 0; i < CYCLES; i++) {
@@ -118,6 +117,7 @@ async function everything() {
             t.grow(length + 1024);
             t.free(a);
             try { t.free(a); } catch (e) { if (e instanceof RangeError) refused++; }
+            try { t.alloc(-made); } catch (e) { if (e instanceof RangeError) badArguments++; }
             t.reset();
         }
         for (let i = 0; i < 4; i++) { globalThis.gc(); await new Promise((r) => later(r, 5)); }
@@ -127,8 +127,9 @@ async function everything() {
     await heapAfterBatch();
     const heap3 = await heapAfterBatch(), heap = await heapAfterBatch() - heap3;
     if (!(heap <= MAX_HEAP)) fails.push("retention: heap +" + heap + " bytes, want <= " + MAX_HEAP +
-        ": something is kept for every dropped allocator or refused handle");
+        ": something is kept for every dropped allocator or refused call");
     if (refused !== made) fails.push("retention: " + refused + " of " + made + " dead handles were refused");
+    if (badArguments !== made) fails.push("retention: " + badArguments + " of " + made + " bad arguments were refused");
     // Finalizers run in tasks of their own after a gc, so give them some; the count of rounds only ends a red run.
     async function collectAll(tracker) {
         for (let i = 0; i < 4 || (i < ROUNDS && tracker.size() !== 0); i++) {

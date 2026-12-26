@@ -2,7 +2,8 @@
 // occurs exactly once in Tlsf.js; `rx` is what the row's own message has to say. The allocating ones are the built-in
 // controls of ../gc-controls.mjs, here run as if they were the engine. The entries of Z07 need a d8.
 // MIT (c) Zahary Shinikchiev <shinikchiev@yahoo.com>
-import { BOX, CONTROLS, KEEPER, KEEPS_RECORDS, KEEPS_REFUSED, KEEPS_TABLES, KEEPS_TIMER } from "../gc-controls.mjs";
+import { BOX, CONTROLS, KEEPER, KEEPS_BAD_ARGUMENTS, KEEPS_RECORDS, KEEPS_REFUSED, KEEPS_TABLES,
+    KEEPS_TIMER } from "../gc-controls.mjs";
 import { LANES } from "../lanes.mjs";
 
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -35,6 +36,12 @@ export default [
     { row: "O03", name: "grow-scans-blocks", edits: chain(GROW), rx: /^O03: grow touched \d+ table entries/ },
     { row: "O03", name: "grow-scans-blocks-if-last-live", edits: chain(GROW, "if (!wide) "),
         rx: /^O03: grow touched \d+ table entries/ },
+    { row: "O03", name: "grow-scans-own-class", rx: /^O03: grow touched \d+ table entries as it added a range to/,
+        edits: [[GROW, GROW + "        for (let b = heads[classOf(end - start)]; b !== 0; b = fnext[b]) " +
+            "if (b < 0) return;\n"]] },
+    { row: "O03", name: "grow-scans-own-class-if-behind", rx: /^O03: grow touched \d+ table entries as it widened a/,
+        edits: [[GROW, GROW + "        if (wide && fprev[last] !== 0) for (let b = last; b !== 0; b = fnext[b]) " +
+            "if (b < 0) return;\n"]] },
     ...CONTROLS.map((c) => ({ row: rowOf(c.lanes[0]), name: c.name, edits: [c.edit], rx: new RegExp("^" +
         rowOf(c.lanes[0]) + ": .*lane " + esc(c.lanes[0]) + ": [1-9]\\d* collections in 400000 steps") })),
     { row: "Z07", name: "gc-alloc on d8", edits: [CONTROLS.find((c) => c.name === "gc-alloc").edit],
@@ -52,6 +59,7 @@ export default [
     { row: "Z08", name: "keeps-records-by-length", rx: HEAP, edits: [[LAST, LAST + "const KEPT = new Map();\n"],
         [MAKE, MAKE + "        KEPT.set(length, { length, maxBlocks });\n"]] },
     { row: "Z08", name: KEEPS_REFUSED.name, edits: [KEEPS_REFUSED.edit], rx: HEAP },
+    { row: "Z08", name: KEEPS_BAD_ARGUMENTS.name, edits: [KEEPS_BAD_ARGUMENTS.edit], rx: HEAP },
     { row: "Z08", name: KEEPS_TABLES.name, edits: [KEEPS_TABLES.edit],
         rx: /^Z08: torture failed: .*retention: array buffers \+\d{7,} bytes \(plain\)/ },
     { row: "Z08", name: KEEPS_TIMER.name, edits: [KEEPS_TIMER.edit], rx: PLAIN },
