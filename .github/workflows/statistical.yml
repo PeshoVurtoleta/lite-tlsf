@@ -1,0 +1,74 @@
+# statistical.yml -- lite-tlsf, row T01: the time of an alloc + free pair, where the first search of alloc
+# hits, does not grow with the number of live blocks.
+# STATISTICAL tier: started by hand, once per release. Never a required check.
+# bench/gate/witness.mjs prints PASS, FAIL or NO VERDICT and exits with 0, 1 or 2. Only 0 makes a job green.
+# Exit 2 is no pass and no fail: the row is pending. Neither 1 nor 2 is run again to get another answer.
+# T01 passes if the T01 step of all four jobs is green, fails if one says FAIL, and is pending otherwise.
+# A job may run again only if its own step T01 never started, for example because it got no runner (2026-12-27: four
+# macOS jobs of ci.yml). Rerun that ONE job, not the run, and do not dispatch again:
+#   gh run view <run id> --json jobs --jq '.jobs[] | "\(.databaseId) \(.conclusion) \(.name)"'
+#   gh run rerun --job <databaseId>
+# bench/gate/attempts.mjs asks the API about the earlier attempts and refuses everything else, an unreadable answer too.
+# A refused repeat is red, but the answer of the attempt that measured stands.
+# No npm install: the gate imports only node: modules and files of this repository.
+
+name: statistical
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read # the jobs of earlier attempts
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  witness:
+    name: witness (${{ matrix.os }}, node ${{ matrix.node }})
+    runs-on: ${{ matrix.os }}
+    # a first guess; set it from the wall times of the first run
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+        node: ['24', '26.8.2']
+    steps:
+      - name: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: setup node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ matrix.node }}
+      - name: the rules on made-up numbers
+        run: |
+          node bench/gate/witness.mjs --selftest
+          node bench/gate/attempts.mjs --selftest
+      - name: may this job measure
+        env:
+          JOB: witness (${{ matrix.os }}, node ${{ matrix.node }})
+          GH_TOKEN: ${{ github.token }}
+        run: node bench/gate/attempts.mjs
+      - name: T01
+        run: |
+          rc=0; node bench/gate/witness.mjs > witness.txt || rc=$?
+          cat witness.txt
+          { echo '```'; cat witness.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          case $rc in
+            0) ;;
+            1) # an error in the script itself ends with 1 too
+              if grep -q '^FAIL: ' witness.txt; then echo "::error::T01 FAIL: the time grows with the number of blocks"
+              else echo "::error::T01 did not finish: no verdict"; fi ;;
+            2) echo "::error::T01 NO VERDICT: not a pass and not a fail, the row stays pending" ;;
+            *) echo "::error::T01 did not finish, rc=$rc" ;;
+          esac
+          exit "$rc"
