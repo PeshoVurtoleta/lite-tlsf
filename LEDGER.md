@@ -383,6 +383,15 @@ until the end: engine 63 and 3,843, proposed form 3,845 and 3,905; with four `al
 bits"). **Reopen** after 1.0.0; the order is not promised anywhere, so it is no change of the surface. Look at
 `rebuild` too, which sorts the list again.
 
+**A23. A shorter `_carve` for `alloc`, without the gap (PARKED until after 1.0.0, RULED with D27).** The maintainer's
+own research proposed it. As a prototype it takes 369 machine instructions instead of 503, 41 conditional branches
+instead of 70, 524 bytes of bytecode instead of 722 (so it still is not inlined at V8's limit of 460), and writes and
+reads the stack as often as before. `_release`, the other half of the pair, is unchanged. Handing the list index from
+`_find` to `_carve` (497 bytes, 371 instructions) added nothing visible. Lockstep with the engine: 2.2 million calls
+and 20,350 late finds per prototype, no difference. **Not done:** any timing, the interruption lanes, the test suite.
+**Reopen with** a registered timing against the engine AND against a plain build with the same split. **Law** 4, 10.
+**Evidence:** `.handoff/research/tlsf/cheaper-f/NOTES.md`.
+
 ---
 
 ## B. Defects found
@@ -871,6 +880,27 @@ after the gap was known. **Law** 8. **Rule:** before a release somebody who has 
 the spec, and plants faults from the row texts. **Evidence:** `.handoff/qa/HANDBACK.md` sections 3 and 4, `q1a.md`,
 `q1b.md`; `test/boundary.test.mjs`, `test/boundary-teeth.mjs`.
 
+**C35. Two builds can be compared fairly in the source and unfairly after inlining (2026-12-27, session M).** The
+engine's `_carve` (722 bytes of bytecode) and `_release` (893) are over V8's limit of 460 and stay calls. The plain
+twin's `_carve` (390) is under it, is built into `alloc`, and then `alloc` itself is too big for the loop. So 1.028 in
+`pair` and 0.847 and 0.845 on the 16 traces compare two shapes of call; neither is the cost of the protection, and the
+15% is no speed-up. **Rule:** before a timing, count which calls are left in each build, in several processes; if they
+differ, say so beside the number or time a setting at which they are the same (`--max-inlined-bytecode-size=330`).
+**Law** 10, 12. **Evidence:** `.handoff/m/HANDBACK.md`, `.handoff/m/logs/inlining.txt`.
+
+**C36. One engine, two speeds: a median of rounds can hide that processes fall into two groups (2026-12-27, session M
+and the main session).** At the limit of 330, 52 of 105 engine processes ran at 1.057 of the twin and 47 at 1.113; each
+stayed at its level. 1.069 is the median of round medians and no level of its own. The machine code of `_carve` and
+`_release` was the same in 48 processes, except for one embedded address; what differs is where the code lies (entry
+address 0 or 32 modulo 64). **The cause is NOT known;** nobody has the address and the time of the same process.
+**Rule:** print the single processes beside the median, and check before the warm-up is fixed that the time per pass
+has settled. **Law** 10. **Evidence:** `.handoff/m/HANDBACK.md`, `.handoff/research/tlsf/cheaper-f/NOTES.md`.
+
+**C37. The fill row of the benchmark on the finished engine (2026-12-27, session M).** X02 passes on 9 of 9 golden
+traces, and K2 does not fire: PlayCanvas is clearly better on none of the 9. The single rows `grow` and `khronos-real`
+prove nothing about the second level of lists (rule V2), because HalfFit is not clearly worse there. **Law** 10.
+**Evidence:** `.handoff/m/HANDBACK.md`.
+
 ---
 
 ## D. Process and doc-truth lessons
@@ -1123,6 +1153,26 @@ commit of its own. **The audit itself (session A):** no fault found in 688cf094,
 second attacker who saw only `Tlsf.js` and the typings, and the whole life of three instances. **Not shown there:**
 browsers, Linux, x64, speed. **Law** 1, 12. **Evidence:** `.handoff/audit-a/HANDBACK.md`,
 `.handoff/docs-d/HANDBACK.md`.
+
+**D26. RULED 2026-12-27: the README names only the places where T01 passed (Q-M-3).** Asked by the main session; answer
+"Yes, name those two": Linux and the maintainer's Mac. T01 (`bench/gate/witness.mjs`) was registered to pass if all
+four hosted jobs pass. It got 2 PASS (Ubuntu, Node 24.24.0: 1.023, interval 1.013 .. 1.032; Node 26.8.2: 1.012, 0.991
+.. 1.026) and 2 NO VERDICT (macOS, Node 24.24.0 and 26.8.2: the twin differed from itself; load1 was 87 and 108 when
+the gate started). **So by its own rule T01 is NOT passed as a hosted gate**, and no text may say so. A quiet M4 Pro
+gave PASS, 1.011 (1.001 .. 1.022), registered as a first look. The sentence in the README gives the largest median and
+the three places. **Lesson:** a hosted macOS machine is overloaded in its first minutes; a gate that measures right
+after the start has to wait for the load to fall, or it measures the start. **Law** 10. **Evidence:** GitHub run
+52056491231, attempts 1 to 3; `.handoff/m/ab/logs/witness-local.txt`.
+
+**D27. RULED 2026-12-27: form f stays in 1.0.0 at its measured cost; this replaces the limit of about 3% in D21 (Q-M-1,
+Q-M-2).** The finished engine was timed twice. First run, default setting, 15 rounds: pair 1.028 (1.020 .. 1.034),
+within D21, but the two builds are compiled differently (C35). The maintainer ruled "Time once more". Second run, V8
+limit 330, 21 rounds: **1.069 (1.062 .. 1.104)**, 2.4 ns on 34.4 ns; all 21 rounds above 1.030, so by the registered
+rule it went to the maintainer. First answer: "I believe keep the protection at the moment sounds the correct choice",
+then their own research, which the main session checked (A23). To "Should I go ahead with 1.0.0 as it is and test the
+shorter path afterwards, or test it first?" they answered "Yes, release first". **Binds:** the README names both runs
+and says that the exact cost at the default setting is not known; no text may call the 15% on the traces a speed-up.
+**Law** 4, 10. **Evidence:** `.handoff/m/HANDBACK.md`, `ab/out/verdict.jsonl`, `ab/out/verdict330.jsonl`.
 
 ---
 
