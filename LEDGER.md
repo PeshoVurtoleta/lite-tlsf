@@ -374,6 +374,15 @@ picture on both APIs; whether a draw was still unfinished was not measured. What
 submit. **Law** 11. **Evidence:** `gpu3/RESEARCH.md`, `out/run6.json`. **Reopen only with** several queues or
 persistent mapping in WebGPU.
 
+**A22. Table entries used in turn (a first-in first-out spare list), so that the block limit falls later: PARKED until
+after 1.0.0 (RULED 2026-12-26, D24).** Offered by an outside audit. **Reason:** it helps only where freed blocks split
+and merge; a `reset()` per frame and a block replaced in place gain nothing, the life of an instance stays the same,
+and three hot functions get 3 to 6% longer. Small test (12-bit handles, 31 blocks), pairs until the first drop and
+until the end: engine 63 and 3,843, proposed form 3,845 and 3,905; with four `alloc` and a `reset()` per frame 63 and
+882 for both. **Law** 11. **Evidence:** `.handoff/research/tlsf/outaudit/NOTES.md`; `nodepool/HANDBACK.md` ("Handle
+bits"). **Reopen** after 1.0.0; the order is not promised anywhere, so it is no change of the surface. Look at
+`rebuild` too, which sorts the list again.
+
 ---
 
 ## B. Defects found
@@ -847,7 +856,20 @@ shown:** what the driver does inside, index buffers, WebGPU, other models. **Law
 a WebGL2 buffer; `flush()` was clean on one phone, which is no promise; a check draws between the uploads and reads
 back once; a first explanation is held against every number before it is written down (mine, "the copy loses data", did
 not explain a damaged OLD buffer). **Evidence:** `.handoff/research/tlsf/adreno/results/`, 091328, 092843 and 094045;
-reported to ANGLE as https://issues.angleproject.org/issues/600579754.
+reported to ANGLE as https://issues.angleproject.org/issues/600579754. **Added the same evening (page 4, same phone,
+both ANGLE backends):** on Vulkan all 38 lines are right, on OpenGL ES 24 are wrong. ANGLE a7c669049dfa, the phone's
+version, hands both calls straight to the driver (`BufferGL.cpp`), so the driver is the likely place; no native run
+proves it. A draw sees the loss too; no usage hint and no 100 ms wait helps. "1 KiB is harmless" holds at 4 MiB only
+(up to 12 KiB there, 16 KiB loses); at 1 MiB, 1 KiB already loses the data. **Evidence:** `results/20261226-205647`,
+`-205835` (Chrome's page translation put part of that text into Bulgarian; the count does not come from the text).
+
+**C34. A row can be right and its test narrower than its text (2026-12-26, session Q).** Faults written from the row
+texts, not from the code, showed it: four passed every behaviour file they were run on, among them a wrong -1 from
+`allocAligned` for large sizes or alignments, and an error after a cut `reset()` without the method name. The engine
+has none of them. All four are caught by checks whose author did not start from the tests, but for two of them only
+after the gap was known. **Law** 8. **Rule:** before a release somebody who has not read the tests writes checks from
+the spec, and plants faults from the row texts. **Evidence:** `.handoff/qa/HANDBACK.md` sections 3 and 4, `q1a.md`,
+`q1b.md`; `test/boundary.test.mjs`, `test/boundary-teeth.mjs`.
 
 ---
 
@@ -1083,6 +1105,24 @@ the block is live. One sentence says why there is no GPU copy, naming Adreno 710
 report)." Refused: keep the copy with a warning; no growing in the example. **Binds:** session D (README example, and
 the fake `gl` in `test/docs.test.mjs` that runs it); the later recipe (A20), whose draft 075012e2 copies in WebGL2
 `grow()`. WebGPU is not touched by this. **Law** 12.
+
+**D24. RULED 2026-12-26: the order of the spare list stays as it is in 1.0.0 (Q-O-1).** An outside audit that the
+maintainer pasted found no corruption; its three findings reproduce on 688cf094. Two are ruled behaviour (the walk of
+`alloc`, Q-P-4; the misses of `allocAligned`, Q-P-4 and A16). The third: with 524,287 blocks, one block allocated and
+freed again and again lowers `maxBlocks` after 1,023 rounds. The life of an entry was ruled (Q-P-1), the order of reuse
+was not. Answer in chat: "change wait until after 1.0.0". **Binds:** the README says that the limit falls long before
+the instance is worn out, and to leave blocks spare (session D); the later change is A22. **Law** 11, 12.
+
+**D25. RULED 2026-12-26, evening: three points of the documents and the audit (Q-D-1, Q-D-2, Q-A-1).** Asked by the
+main session in the question dialog; every answer was the recommended one. (1) Q-D-2: the README's first heading is "A
+range allocator for memory you own", not the suite's "... the ecosystem was missing", because other range allocators
+are on npm. (2) Q-A-1: the README and llms.txt warn against calling the instance through a wrapper that runs code when
+a field is written; there code of the caller runs in the middle of a call. No test for re-entry in the engine. (3)
+Q-D-1: `test/docs.test.mjs` gets a small stand-in WebGPU device that calls the example `growBuffer`, before 1.0.0, as a
+commit of its own. **The audit itself (session A):** no fault found in 688cf094, by about 5.2 million checked calls, a
+second attacker who saw only `Tlsf.js` and the typings, and the whole life of three instances. **Not shown there:**
+browsers, Linux, x64, speed. **Law** 1, 12. **Evidence:** `.handoff/audit-a/HANDBACK.md`,
+`.handoff/docs-d/HANDBACK.md`.
 
 ---
 
