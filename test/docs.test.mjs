@@ -432,6 +432,62 @@ if (block.SharedBuffer) {
     vertices.restore();
     holds("after restore()", [[mesh.vertices, data[0]], [last, data[2]]]);
 }
+if (block.growBuffer) {
+    // A WebGPU device as far as growBuffer needs it. An answer comes later, a refused buffer is an object without
+    // bytes, a device that is lost during the wait reports no error, and a copy runs at submit(), where a destroyed
+    // buffer or a place outside a buffer is an error.
+    const later = (v) => new Promise((f) => setTimeout(f, 5, v));
+    const run = async (name, refusedBy, lost) => {
+        const log = [], scopes = [], ranges = new lib.RangeAllocator(64, 8), a = ranges.alloc(10), b = ranges.alloc(20);
+        ranges.free(a);
+        const make = (size, usage, exists) => ({ size, usage, bytes: exists ? new Uint8Array(size) : null, alive: true,
+            destroy() { this.alive = false; log.push(this === old ? "old destroyed" : "new destroyed"); } });
+        const old = make(64 * 8, 12, true);
+        old.bytes.forEach((_, i) => { old.bytes[i] = i % 251 + 1; });
+        const device = { lost: new Promise((f) => { if (lost) setTimeout(f, 1, { reason: "unknown" }); }),
+            pushErrorScope(filter) { scopes.push({ filter, error: null }); },
+            popErrorScope() { return later(scopes.pop().error); },
+            createBuffer({ size, usage }) {
+                const scope = scopes.findLast((s) => s.filter === refusedBy);
+                if (scope !== undefined) scope.error = { message: "refused" };
+                return make(size, usage, !lost && refusedBy === "");
+            },
+            createCommandEncoder() {
+                const copies = [];
+                return { copyBufferToBuffer(...c) { copies.push(c); }, finish: () => copies };
+            },
+            queue: { submit(lists) {
+                for (const [from, at, to, start, size] of lists.flat()) {
+                    if (!from.alive || !to.alive) log.push("copy with a destroyed buffer");
+                    else if (at + size > from.size || start + size > to.size) log.push("copy out of range");
+                    else if (to.bytes !== null) to.bytes.set(from.bytes.subarray(at, at + size), start);
+                }
+                log.push("submitted");
+            } } };
+        const growing = block.growBuffer(device, old, ranges, 8, 100), what = "growBuffer, " + name + ": ";
+        old.bytes[0] = 255; // somebody writes into the old buffer while growBuffer waits
+        const held = old.bytes.slice(), next = await growing;
+        const want = (ok, text) => { if (!ok) throw new Error(what + text); };
+        want(scopes.length === 0, "an error scope is left open");
+        if (refusedBy !== "" || lost) {
+            want(next === null, "the answer is not null");
+            want(ranges.length === 64 && ranges.liveBlocks === 1, "ranges has changed");
+            want(old.alive, "the old buffer is destroyed");
+            return;
+        }
+        want(next !== null, "the answer is null");
+        want(log.join() === "submitted,old destroyed", "wanted submitted, old destroyed; got " + log.join(", "));
+        want(next.alive && next.size === 800 && next.usage === old.usage, "the new buffer is not the one asked for");
+        want(held.every((v, i) => next.bytes[i] === v), "bytes of the old buffer are not in the new one");
+        want(ranges.length === 100 && ranges.isLive(b), "ranges has not grown");
+    };
+    await run("a good growth", "", false);
+    await run("refused by validation", "validation", false);
+    await run("refused by out-of-memory", "out-of-memory", false);
+    await run("a lost device", "", true);
+    const said = await block.growBuffer({}, null, new lib.RangeAllocator(64, 8), 8, 63).catch((e) => e.name);
+    if (said !== "RangeError") throw new Error("growBuffer, a shorter length: wanted a RangeError, got " + said);
+}
 if (globalThis.tlsfUses === 0) throw new Error("the block ran without a call on the allocator");
 `;
 const SHIM = (url) => `import * as real from ${JSON.stringify(url)};
@@ -469,8 +525,9 @@ function runBlock(code) {
 }
 
 const fences = (text) => [...text.matchAll(/^ *```([^\n]*)\n([\s\S]*?)^ *```/gm)].map((m) => [m[1].trim(), m[2]]);
+const GROWS = /^export async function growBuffer\(/m;
 const WANTED = [["a region of a WebAssembly memory", /\bmemory\.buffer\b/], ["a WebGL buffer", /\bgl\.bindBuffer\(/],
-    ["another size for a block", /^function replace\(/m]];
+    ["another size for a block", /^function replace\(/m], ["a growing WebGPU buffer", GROWS]];
 function checkExamples(readme, typings, scripts) {
     must(!/^[ \t>]*~~~|^[ \t]*>[ \t]*```|^ *\t[ \t]*```|<pre\b/m.test(readme), "D04",
         "README.md has a code block in a form that nothing runs");
@@ -522,6 +579,43 @@ test("D04 every code block of the README runs as printed", async () => {
             loops.slice(k).join("of this.contents)");
         refuses("D04", "an upload that leaves one block out", () => checkExamples("```js\n" + left + "```\n", typings,
             scripts), new RegExp("^D04: .*does not run: Error: block 0 is not in the buffer " + when));
+    }
+    const growing = fences(readme).find(([l, code]) => l === "js" && GROWS.test(code))[1];
+    const line = (rx) => { // the one line of the example that has it
+        const hits = growing.split("\n").filter((l) => rx.test(l));
+        assert.equal(hits.length, 1, "D04: the self-test wants exactly one line with " + rx);
+        return hits[0] + "\n";
+    };
+    const grow = line(/^ +ranges\.grow\(/), check = line(/^ +if \(lost /), submit = line(/\.submit\(/);
+    const destroy = line(/^ +old\.destroy\(/), scopes = line(/popErrorScope/), asks = line(/device\.lost/);
+    const copy = line(/createCommandEncoder/) + line(/copyBufferToBuffer/) + submit;
+    const edit = (from, to) => {
+        assert.equal(growing.split(from).length, 2, "D04: the self-test wants exactly one '" + from + "'");
+        return growing.replace(from, () => to);
+    };
+    const noWait = "  const errors = [null, null];\n  device.popErrorScope();\n  device.popErrorScope();\n";
+    for (const [what, code, message] of [
+        ["no wait for the error scopes", edit(scopes, noWait), "refused by validation: the answer is not null"],
+        ["a scope that is not asked", edit(" || errors[0] !== null", ""),
+            "refused by out-of-memory: the answer is not null"],
+        ["ranges.grow before the check", edit(grow, "").replace(check, () => grow + check),
+            "refused by validation: ranges has changed"],
+        ["the old buffer destroyed before the submit", edit(submit + destroy, destroy + submit),
+            "a good growth: wanted submitted, old destroyed; got old destroyed, copy with a destroyed buffer"],
+        ["device.lost not asked", edit("lost !== null || ", ""), "a lost device: the answer is not null"],
+        ["device.lost asked before the wait", edit(asks, "").replace(scopes, () => asks + scopes),
+            "a lost device: the answer is not null"],
+        ["no check of the length", edit(line(/bad length/), ""),
+            "a shorter length: wanted a RangeError, got TypeError"],
+        ["a copy longer than the old buffer", edit("0, old.size)", "0, next.size)"),
+            "a good growth: wanted submitted, old destroyed; got copy out of range"],
+        ["the copy submitted before the wait", edit(copy, "").replace(scopes, () => copy + scopes),
+            "a good growth: bytes of the old buffer are not in the new one"],
+        ["a copy in the wrong direction", edit("(old, 0, next, 0, old.size)", "(next, 0, old, 0, old.size)"),
+            "a good growth: bytes of the old buffer are not in the new one"],
+    ]) {
+        refuses("D04", what, () => checkExamples("```js\n" + code + "```\n", typings, scripts),
+            new RegExp("^D04: .*does not run: Error: growBuffer, " + message));
     }
     refuses("D04", "a signature that the typings do not have", () => checkExamples(
         "```ts\nresize(handle: RangeHandle): void\n```\n", typings, scripts), /^D04: .*no signature of the typings/);
