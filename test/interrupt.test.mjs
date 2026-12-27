@@ -54,7 +54,7 @@ function lane(build, tier, mode = "cut") {
     if (!started.has(key)) started.set(key, run(async () => {
         const file = build === "subject" ? SUBJECT : build === "unsafe" ? UNSAFE : plant(LANE[build], build);
         const [state, ...flags] = TIERS[tier];
-        const out = await runNode([...flags, "--allow-natives-syntax", CHILD, file, state, mode], 150);
+        const out = await runNode([...flags, "--allow-natives-syntax", CHILD, file, state, mode], 600);
         const j = JSON.parse(out.trim().split("\n").pop());
         if (j.end !== true) throw new Error("the lane did not reach its end");
         return j;

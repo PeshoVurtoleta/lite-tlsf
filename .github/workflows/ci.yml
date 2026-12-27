@@ -33,8 +33,8 @@ jobs:
   test:
     name: test (${{ matrix.os }}, node ${{ matrix.node }})
     runs-on: ${{ matrix.os }}
-    # a first guess; set it from the wall times of the first run
-    timeout-minutes: 30
+    # 13 to 18 minutes in the first two runs, 2026-12-27; hosted machines differ by a factor of about 2
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
