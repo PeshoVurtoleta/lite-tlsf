@@ -402,18 +402,35 @@ if (globalThis.tlsfReplace) {
     globalThis.tlsfReplace(data, ranges, old, 20);
 }
 if (block.SharedBuffer) {
-    let size = 0;
-    const gl = { createBuffer: () => ({}), deleteBuffer() {}, bindVertexArray() {}, bindBuffer() {},
-        bufferData(t, n) { size = n; }, getBufferParameter: () => size, bufferSubData() {}, copyBufferSubData() {},
-        vertexAttribPointer() {}, drawElements() {}, ARRAY_BUFFER: 1, ELEMENT_ARRAY_BUFFER: 2, COPY_READ_BUFFER: 3,
-        COPY_WRITE_BUFFER: 4, DYNAMIC_DRAW: 5, BUFFER_SIZE: 6, TRIANGLES: 7, UNSIGNED_SHORT: 8, UNSIGNED_INT: 9 };
+    // Buffers with real bytes. There is no copyBufferSubData: a WebGL2 buffer must not grow by a copy (LEDGER D23).
+    const bound = {};
+    const gl = { createBuffer: () => ({ bytes: new Uint8Array(0) }), deleteBuffer(b) { b.bytes = null; },
+        bindVertexArray() {}, bindBuffer(t, b) { bound[t] = b; }, vertexAttribPointer() {}, drawElements() {},
+        bufferData(t, n) { bound[t].bytes = new Uint8Array(n); }, getBufferParameter: (t) => bound[t].bytes.length,
+        bufferSubData(t, at, d) { bound[t].bytes.set(new Uint8Array(d.buffer, d.byteOffset, d.byteLength), at); },
+        ARRAY_BUFFER: 1, ELEMENT_ARRAY_BUFFER: 2, COPY_READ_BUFFER: 3, COPY_WRITE_BUFFER: 4, DYNAMIC_DRAW: 5,
+        BUFFER_SIZE: 6, TRIANGLES: 7, UNSIGNED_SHORT: 8, UNSIGNED_INT: 9 };
     const vertices = new block.SharedBuffer(gl, gl.ARRAY_BUFFER, 4, 16, 8);
     const indices = new block.SharedBuffer(gl, gl.ELEMENT_ARRAY_BUFFER, 2, 16, 8);
-    const mesh = { vertices: vertices.add(new Float32Array(12)), indices: indices.add(new Uint16Array(6)),
-        stride: 12, count: 6 };
-    const aligned = vertices.add(new Float32Array(30), 3);
+    const data = [12, 30, 5].map((n, k) => Float32Array.from({ length: n }, (_, i) => 100 * k + i + 1));
+    const holds = (when, live) => live.forEach(([handle, d], k) => {
+        const got = vertices.buffer.bytes.slice(vertices.byteOffset(handle)).buffer;
+        if (d.some((v, i) => new Float32Array(got, 0, d.length)[i] !== v)) {
+            throw new Error("block " + k + " is not in the buffer " + when);
+        }
+    });
+    const first = vertices.buffer;
+    const mesh = { vertices: vertices.add(data[0]), indices: indices.add(new Uint16Array(6)), stride: 12, count: 6 };
+    const aligned = vertices.add(data[1], 3), last = vertices.add(data[2]);
+    if (vertices.buffer === first) throw new Error("add() did not grow the buffer");
+    holds("after a growth", [[mesh.vertices, data[0]], [aligned, data[1]], [last, data[2]]]);
     block.drawMesh(gl, vertices, indices, mesh, [[0, 3, 0, false, 0]]);
     vertices.remove(aligned);
+    vertices.grow(500);
+    holds("after a growth behind remove()", [[mesh.vertices, data[0]], [last, data[2]]]);
+    vertices.buffer.bytes = null; // a lost context
+    vertices.restore();
+    holds("after restore()", [[mesh.vertices, data[0]], [last, data[2]]]);
 }
 if (globalThis.tlsfUses === 0) throw new Error("the block ran without a call on the allocator");
 `;
@@ -497,6 +514,15 @@ test("D04 every code block of the README runs as printed", async () => {
     const broken = "```js\n" + first.replace(".alloc(", ".allocate(") + "```\n";
     refuses("D04", "a renamed method", () => checkExamples(broken, typings, scripts),
         /^D04: .*does not run: TypeError/);
+    const shared = fences(readme).find(([l, code]) => l === "js" && /^export class SharedBuffer /m.test(code))[1];
+    const loops = shared.split("of this.contents)");
+    assert.equal(loops.length, 3, "D04: the self-test wants two loops over this.contents, in grow() and in restore()");
+    for (const [k, when] of [[1, "after a growth"], [2, "after restore\\(\\)"]]) {
+        const left = loops.slice(0, k).join("of this.contents)") + "of [...this.contents].slice(1))" +
+            loops.slice(k).join("of this.contents)");
+        refuses("D04", "an upload that leaves one block out", () => checkExamples("```js\n" + left + "```\n", typings,
+            scripts), new RegExp("^D04: .*does not run: Error: block 0 is not in the buffer " + when));
+    }
     refuses("D04", "a signature that the typings do not have", () => checkExamples(
         "```ts\nresize(handle: RangeHandle): void\n```\n", typings, scripts), /^D04: .*no signature of the typings/);
 });

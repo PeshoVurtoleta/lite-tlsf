@@ -1,0 +1,81 @@
+# @zakkster/lite-tlsf
+
+> Hands out ranges of different lengths from one buffer that the caller owns: a GPU buffer, a region of a WebAssembly
+> memory, any long array. TLSF (two-level segregated fit) with all tables outside; the class never reads or writes the
+> memory. Single-file ESM, zero runtime dependencies, Node 22 or newer.
+
+## API (1.0.0), named exports only
+
+- `new RangeAllocator(length, maxBlocks)`: `length` 0 .. `MAX_LENGTH` units, `maxBlocks` 1 .. 524287, the most live
+  blocks. The caller picks the unit (byte, float, vertex) and uses one unit per instance. `maxBlocks` never rises.
+- `alloc(size)` -> handle above 0, `NO_SPACE` or `NO_BLOCKS`
+- `allocAligned(size, align)` -> the same; the offset is a multiple of `align`, any whole number, not only a power of
+  two. Without an alignment use `alloc`: `allocAligned(size, 1)` can answer -1 where `alloc(size)` succeeds.
+- `size` and `align`: 1 .. `MAX_LENGTH`
+- `free(handle)`, `offsetOf(handle)`, `sizeOf(handle)`: RangeError on a handle that is not live
+- `isLive(handle)` -> boolean, never throws
+- `grow(newLength)`: extends the range, moves nothing, no way back; RangeError below the present length
+- `reset()`: frees everything; every handle given out before is refused; the length stays
+- read-only numbers: `length`, `usedUnits`, `freeUnits`, `liveBlocks`, `freeBlocks`, `maxBlocks`
+- constants: `NO_SPACE` -1, `NO_BLOCKS` -2, `MAX_LENGTH` 1073741823, `VERSION` "1.0.0"
+
+## Refusals (a refusal changes nothing)
+
+- -1 from `alloc`: no free range holds `size` units. Free something or grow by `size`, where `MAX_LENGTH` allows it.
+- -1 from `allocAligned`: no free range is 1/32 or more larger than `size + align - 1`. One below that limit can
+  fit and still be missed. To make room for certain, grow by `size + align - 1`, where `MAX_LENGTH` allows it.
+- -2 from both: `maxBlocks` blocks are live. Free a block; growing the range does not help.
+- If both apply, which one comes is unspecified.
+- After a block is freed, `alloc` with that block's size, made next, does not return -1. The same after `grow` when
+  the free range at the end can hold the request. It can still return -2. `allocAligned` makes no such promise.
+
+## Rules a caller must know
+
+- Always test for `handle < 0` before using it.
+- A handle is opaque. A freed handle is refused for ever; no option turns this off. The price: the instance wears out
+  after at most about a billion frees, `maxBlocks` falls on the way, and only a new instance helps, not `reset()`.
+- `maxBlocks` can start to fall long before that, also when one block is allocated and freed again and again. Choose
+  it with some blocks to spare, not the exact peak.
+- A handle belongs to one instance; another instance may accept it, also one that you built anew.
+- A new block holds whatever was there before.
+- Which free range is picked is unspecified.
+- Read the place with `offsetOf` when needed, do not store it: a later version may move blocks when you call it to do
+  so.
+- No `resize`: `alloc` the new size, copy, `free` the old one. Keep one block spare, and room for both.
+- Do not free a range that a module or a thread is still reading, or that a recorded but not yet submitted draw uses.
+- Two instances over the same memory do not notice each other. One instance belongs to one thread.
+- Call the instance itself, not a wrapper that runs code when a field is written (a `Proxy` with a `set` trap, a deeply
+  reactive store).
+- A bad argument throws a RangeError before anything changes; `isLive` answers false instead. A call that throws has
+  changed nothing.
+- `reset()` is the exception. One that is cut short, by a stack overflow or a timeout, may have changed nothing.
+  Otherwise every method but `reset()` and `isLive()` throws a plain Error, and the six numbers mean nothing, until a
+  `reset()` completes.
+
+## GPU buffers
+
+- Growing: make the larger buffer first, then call `grow`, then fill the new buffer and replace every reference.
+- WebGL2: fill it by uploading every live block again, not with `copyBufferSubData`. On an Adreno phone a buffer filled
+  by such a copy can lose that data when a draw and then an upload follow
+  (https://issues.angleproject.org/issues/600579754). So keep the data of every live block, unchanged.
+- WebGPU: `createBuffer` always returns an object. Wait for `popErrorScope`, and check `device.lost`, before you copy,
+  call `grow` and destroy the old buffer.
+- WebGPU: `writeBuffer` takes multiples of 4 bytes only, so pad an odd number of 16-bit indices.
+- After a lost device or context keep the allocator and its handles: make a buffer of the same length and upload every
+  live block again at its old offset.
+- Frame rule: first change, then record the draws, then submit.
+- Several allocators with one buffer each are pages.
+
+## Allocation
+
+Zero heap allocation per call once optimized; unoptimized calls can create short-lived heap numbers. All tables are
+made in the constructor: 48 bytes for each block of `maxBlocks`, and 3,480 bytes.
+
+## Not in 1.0.0
+
+Moving blocks, `resize`, a growing block table, shrinking, saving, more than one thread, clearing, copying or
+uploading, a small number per block, adapters. No package of this suite uses it today.
+
+## License
+
+MIT (c) Zahary Shinikchiev

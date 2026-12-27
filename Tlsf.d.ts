@@ -11,7 +11,7 @@ export type RangeHandle = number;
 /**
  * No room. From `alloc`: no free range holds `size` units.
  * From `allocAligned`: no free range is 1/32 or more larger than `size + align - 1`;
- * a smaller one that would do can be missed.
+ * one below that limit can fit and still be missed.
  */
 export declare const NO_SPACE: -1;
 /** `maxBlocks` blocks are live. Growing the range does not help. */
@@ -60,7 +60,8 @@ export declare class RangeAllocator {
     alloc(size: number): number;
     /**
      * As `alloc`, and the offset is a multiple of `align`, any whole number of units, 1 .. MAX_LENGTH.
-     * NO_SPACE is weaker here (see NO_SPACE). After it, growing by `size + align - 1` always makes room.
+     * NO_SPACE is weaker here (see NO_SPACE). After it, growing by `size + align - 1` always makes
+     * room, where MAX_LENGTH allows it.
      */
     allocAligned(size: number, align: number): number;
     /**
