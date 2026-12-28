@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Watch a range allocator work: lite-tlsf</title>
+    <meta name="description"
+        content="A real allocator in your browser: its range, its lists of free ranges, and what goes wrong.">
+    <!-- MIT (c) Zahary Shinikchiev. Repo-only: never in files[]. Words: lab.mjs. Behaviour: lab-page.mjs.
+         The colours and the type sizes are those of lesson.html. -->
+    <style>
+        :root {
+            color-scheme: light dark;
+            --bg: #eef2f4;
+            --paper: #ffffff;
+            --ink: #16222c;
+            --soft: #526270;
+            --line: #c3ced5;
+            --used: #1f5f8b;
+            --on-used: #ffffff;
+            --hole: #f6f8f9;
+            --hatch: #aebcc6;
+            --edge: #3d5363;
+            --grid: #d3dce1;
+            --changed: #cc4309;
+            --seen: #6a3cc0;
+        }
+        @supports (color: oklch(0 0 0)) { :root {
+            --bg: oklch(0.959 0.005 228.8);
+            --paper: oklch(1.000 0.000 89.9);
+            --ink: oklch(0.246 0.026 244.2);
+            --soft: oklch(0.488 0.030 244.9);
+            --line: oklch(0.845 0.015 235.4);
+            --used: oklch(0.467 0.096 243.1);
+            --on-used: oklch(1.000 0.000 89.9);
+            --hole: oklch(0.978 0.003 228.8);
+            --hatch: oklch(0.787 0.021 238.7);
+            --edge: oklch(0.431 0.038 240.3);
+            --grid: oklch(0.889 0.012 231.7);
+            --changed: oklch(0.572 0.182 38.2);
+            --seen: oklch(0.487 0.194 293.9);
+        } }
+        @media (prefers-color-scheme: dark) { :root {
+            --bg: #10181e;
+            --paper: #17222a;
+            --ink: #e6edf1;
+            --soft: #9db0bc;
+            --line: #33444f;
+            --used: #5aa5d8;
+            --on-used: #08131a;
+            --hole: #1b2830;
+            --hatch: #465b69;
+            --edge: #8299a7;
+            --grid: #2b3b45;
+            --changed: #ff8a4c;
+            --seen: #bda3f7;
+        } }
+        @supports (color: oklch(0 0 0)) { @media (prefers-color-scheme: dark) { :root {
+            --bg: oklch(0.204 0.017 241.0);
+            --paper: oklch(0.245 0.022 240.3);
+            --ink: oklch(0.942 0.009 232.4);
+            --soft: oklch(0.746 0.027 235.5);
+            --line: oklch(0.377 0.029 236.9);
+            --used: oklch(0.694 0.106 240.4);
+            --on-used: oklch(0.180 0.022 237.3);
+            --hole: oklch(0.269 0.023 235.8);
+            --hatch: oklch(0.459 0.034 237.7);
+            --edge: oklch(0.670 0.033 234.7);
+            --grid: oklch(0.343 0.027 236.0);
+            --changed: oklch(0.751 0.161 46.8);
+            --seen: oklch(0.769 0.120 297.7);
+        } } }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0; background: var(--bg); color: var(--ink);
+            font: 1.0625rem/1.55 "Avenir Next", "Segoe UI", system-ui, sans-serif;
+        }
+        .wrap { max-width: 72rem; margin: 0 auto; padding: 0 1rem 3rem; }
+        header { padding: 1.5rem 0 1rem; display: flex; flex-wrap: wrap; gap: 0.25rem 1.5rem; align-items: baseline; }
+        h1 { font-size: 1.125rem; font-weight: 600; margin: 0; }
+        header p { margin: 0; color: var(--soft); font-size: 0.9375rem; }
+        h2 { font-size: clamp(1.625rem, 1.2rem + 2vw, 2.5rem); line-height: 1.15; font-weight: 600;
+            letter-spacing: -0.015em;            margin: 1.75rem 0 0.75rem; text-wrap: balance; }
+        a { color: inherit; }
+
+        #tabs { display: flex; gap: 0.25rem; }
+        #tabs button {
+            flex: 1 1 0; min-height: 2.75rem; border: 0; border-top: 3px solid var(--line); background: none;
+            color: var(--soft); padding: 0.5rem 0.375rem 0.5rem 0; text-align: left; font-size: 0.9375rem;
+            line-height: 1.25;
+        }
+        #tabs button[aria-selected="true"] { border-top: 5px solid var(--changed); padding-top: 0.375rem;
+            color: var(--ink); font-weight: 600; }
+        #note { margin: 0.75rem 0 0; max-width: 44rem; font-weight: 600; }
+        #note:empty { margin: 0; } /* stays in the page: a status that appears with its text is not always read out */
+
+        .lead { max-width: 44rem; margin: 0 0 1rem; }
+        .strip + .strip { margin-top: 0.75rem; }
+        h3 { margin: 0 0 0.25rem; font-size: 0.875rem; font-weight: 600; }
+        canvas { display: block; width: 100%; }
+        .strip canvas { height: 3.5rem; }
+        #heap-strip { cursor: pointer; touch-action: manipulation; }
+        #heap-lists { height: 13rem; }
+        .strip #curve { height: 15rem; }
+        .fact { margin: 0.25rem 0 0; color: var(--soft); font-size: 0.8125rem; line-height: 1.4; }
+
+        /* what was said beside the pictures and tables; the numbers of the allocator come last on a narrow page */
+        .cols { display: grid; gap: 1.5rem 2.5rem; margin-top: 1.25rem; }
+        @media (min-width: 60rem) { .cols { grid-template: "talk book" auto "truth book" 1fr
+            / minmax(0, 5fr) minmax(0, 7fr); }
+            .talk { grid-area: talk; } .book { grid-area: book; } #truth { grid-area: truth; } }
+        .book, .scene { display: grid; gap: 1.25rem; align-content: start; }
+        :is(.cols, .book, .scene) > * { min-width: 0; }
+        fieldset { border: 0; margin: 0; padding: 0; }
+        legend { padding: 0; font-weight: 600; margin-bottom: 0.375rem; }
+        .options { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; }
+        .options label { display: inline-flex; gap: 0.5rem; align-items: center; min-height: 2.75rem; cursor: pointer; }
+        input { accent-color: var(--used); }
+        input[type="radio"] { width: 1.125rem; height: 1.125rem; margin: 0; flex: none; }
+        input[type="number"] {
+            font: inherit; color: inherit; width: 8rem; min-height: 2.75rem; padding: 0.375rem 0.5rem;
+            border: 1px solid var(--edge); border-radius: 0.25rem; background: var(--paper);
+            font-variant-numeric: tabular-nums;
+        }
+
+        button { font: inherit; color: inherit; cursor: pointer; }
+        .do { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: end; margin: 1rem 0 0; }
+        .do + .do { margin-top: 0.5rem; }
+        .do > label { display: grid; gap: 0.125rem; font-size: 0.8125rem; color: var(--soft); }
+        .do > label input { font-size: 1.0625rem; color: var(--ink); }
+        .do button {
+            min-height: 2.75rem; padding: 0.375rem 1rem; border: 1px solid var(--edge); border-radius: 0.25rem;
+            background: var(--paper);
+        }
+        .do button.main { background: var(--used); border-color: var(--used); color: var(--on-used); }
+        /* a button that can do nothing now stays in reach of the keyboard, and says why when it is pressed */
+        .do button[aria-disabled="true"] { opacity: 0.45; border-style: dashed; cursor: default; }
+        :is(a, button, input, canvas, .scroll):focus-visible { outline: 3px solid var(--changed); outline-offset: 2px; }
+        @media (hover: hover) {
+            .do button:not([aria-disabled="true"]):hover { border-color: var(--ink); }
+            #tabs button:hover { color: var(--ink); }
+        }
+        #said { margin: 0; min-height: 6.2em; overflow-wrap: anywhere; }
+        .mark { margin: 0.75rem 0 0; color: var(--soft); font-size: 0.8125rem; }
+        .big { margin: 0; padding-top: 0.75rem; border-top: 1px solid var(--line); font-size: 1.25rem;
+            line-height: 1.35; font-weight: 600; text-wrap: balance; }
+        .texts p { margin: 0 0 0.5rem; font-size: 0.9375rem; max-width: 44rem; }
+
+        .scroll { overflow-x: auto; }
+        table { border-collapse: collapse; width: 100%; font-size: 0.8125rem; font-variant-numeric: tabular-nums;
+            background: var(--paper); }
+        th, td { padding: 0.3125rem 0.625rem; text-align: right; border-bottom: 1px solid var(--line);
+            white-space: nowrap; }
+        th { font-weight: 600; color: var(--soft); }
+        th[scope="row"], .named th:first-child { text-align: left; }
+        #same-counts th[scope="row"] { white-space: normal; }
+        #same-counts td { font-size: 1.125rem; }
+        #seeds thead th { white-space: normal; vertical-align: bottom; }
+        tr.changed :is(th, td) { box-shadow: inset 0 2px var(--changed), inset 0 -2px var(--changed);
+            font-weight: 600; }
+        tr.next td { background: var(--hole); }
+
+        #calls { margin: 0; padding: 0 0 0 1.75rem; font-size: 0.9375rem; }
+        #calls li { padding: 0.25rem 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+        #calls code { display: block; font: 0.8125rem/1.55 ui-monospace, Menlo, Consolas, monospace; }
+        #calls .threw { font-weight: 600; }
+        @media (max-width: 40rem) {
+            .strip canvas { height: 2.75rem; }
+            .strip #curve { height: 13rem; }
+            #tabs button { font-size: 0.875rem; }
+            th, td { padding-inline: 0.4375rem; }
+        }
+
+        footer { margin-top: 2rem; color: var(--soft); font-size: 0.8125rem; max-width: 44rem; }
+        [hidden] { display: none !important; }
+    </style>
+</head>
+<body>
+<div class="wrap">
+    <header>
+        <h1>Watch a range allocator work</h1>
+        <p>You see a real allocator, lite-tlsf, hand out pieces of one long range and take them back. The pictures are
+            drawn from the allocators themselves while you click.</p>
+        <p>New to this? <a href="./lesson.html">The lesson</a> explains it in ten small steps.</p>
+    </header>
+    <div id="tabs" role="tablist" aria-label="Scenes">
+        <button type="button" role="tab" id="tab-heap" aria-controls="panel"></button>
+        <button type="button" role="tab" id="tab-same" aria-controls="panel"></button>
+        <button type="button" role="tab" id="tab-full" aria-controls="panel"></button>
+        <button type="button" role="tab" id="tab-break" aria-controls="panel"></button>
+    </div>
+    <p id="note" role="status"></p>
+    <main><div id="panel" role="tabpanel">
+        <h2 id="question"></h2>
+        <p class="lead" id="lead"></p>
+
+        <section id="heap" hidden>
+            <div class="strip"><h3 id="heap-strip-name"></h3>
+                <canvas id="heap-strip" role="application" tabindex="0" aria-describedby="heap-strip-fact"
+                    aria-label="The range. Arrow keys, Home and End choose a block that is in use, Enter frees it."
+                    ></canvas>
+                <p class="fact" id="heap-strip-fact"></p></div>
+            <div class="do">
+                <label>Size in units<input type="number" id="size" min="1" step="1"></label>
+                <label>Alignment, 1 = alloc<input type="number" id="align" min="1" step="1"></label>
+                <button type="button" id="search">Show the search</button>
+                <button type="button" id="alloc" class="main">Alloc</button>
+            </div>
+            <div class="do">
+                <button type="button" id="free">Free the chosen block</button>
+                <button type="button" id="random">Random step</button>
+                <button type="button" id="heap-play"></button>
+                <button type="button" id="grow">Grow</button>
+            </div>
+            <div class="do">
+                <label>Seed of the random steps, for the next Reset
+                    <input type="number" id="heap-seed" min="1" step="1"></label>
+                <button type="button" id="heap-reset">Reset</button>
+            </div>
+        </section>
+
+        <section id="same" hidden>
+            <div class="strip"><h3 id="same-a-name"></h3>
+                <canvas id="same-a" role="img" aria-labelledby="same-a-name same-a-fact"></canvas>
+                <p class="fact" id="same-a-fact"></p></div>
+            <div class="strip"><h3 id="same-b-name"></h3>
+                <canvas id="same-b" role="img" aria-labelledby="same-b-name same-b-fact"></canvas>
+                <p class="fact" id="same-b-fact"></p></div>
+            <div class="do">
+                <button type="button" id="same-play" class="main"></button>
+                <button type="button" id="same-step">One step</button>
+            </div>
+            <div class="do">
+                <fieldset id="slots"><legend>Slots of the program</legend><div class="options"></div></fieldset>
+            </div>
+            <div class="do">
+                <label>Seed of the requests, for the next Reset
+                    <input type="number" id="same-seed" min="1" step="1"></label>
+                <button type="button" id="same-reset">Reset</button>
+            </div>
+        </section>
+
+        <section id="full" hidden>
+            <div class="strip"><h3 id="curve-name">Units in use after each request</h3>
+                <canvas id="curve" role="img" aria-labelledby="curve-name curve-fact"></canvas>
+                <p class="fact" id="curve-fact"></p></div>
+            <div class="strip"><h3 id="full-a-name"></h3>
+                <canvas id="full-a" role="img" aria-labelledby="full-a-name full-a-fact"></canvas>
+                <p class="fact" id="full-a-fact"></p></div>
+            <div class="strip"><h3 id="full-b-name"></h3>
+                <canvas id="full-b" role="img" aria-labelledby="full-b-name full-b-fact"></canvas>
+                <p class="fact" id="full-b-fact"></p></div>
+            <div class="do">
+                <button type="button" id="full-play" class="main"></button>
+                <button type="button" id="full-end">Play to the end</button>
+                <button type="button" id="full-reset">Reset</button>
+            </div>
+            <div class="do">
+                <fieldset id="trace"><legend>Trace</legend><div class="options"></div></fieldset>
+            </div>
+        </section>
+
+        <section id="break" hidden>
+            <div class="do">
+                <button type="button" id="double">Free a block twice</button>
+                <button type="button" id="stale">Free with an old handle</button>
+                <button type="button" id="foreign">Free with a handle of another allocator</button>
+                <button type="button" id="overrun">Write past the end of a block</button>
+            </div>
+        </section>
+
+        <div class="cols">
+            <div class="talk">
+                <p id="said" aria-live="polite"></p>
+                <p class="mark" id="mark" hidden></p>
+            </div>
+            <div class="book">
+                <div class="scene" id="heap-more" hidden>
+                    <section><h3>Lists of free ranges, by size</h3>
+                        <canvas id="heap-lists" role="img" aria-labelledby="heap-lists-fact"></canvas>
+                        <p class="fact" id="heap-lists-fact"></p></section>
+                    <section><h3 id="heap-rows-name">The allocator's table</h3>
+                        <div class="scroll" id="heap-rows" tabindex="0" role="region" aria-labelledby="heap-rows-name">
+                            <table><thead></thead><tbody></tbody></table></div>
+                        <p class="fact" id="heap-rows-fact"></p></section>
+                    <p class="fact" id="address"></p>
+                </div>
+                <div class="scene" id="same-more" hidden>
+                    <section><h3>Counted on both sides</h3>
+                        <table class="named" id="same-counts"><thead></thead><tbody></tbody></table></section>
+                    <section><h3>Is this a fair comparison?</h3>
+                        <div class="texts" id="same-fair"></div></section>
+                </div>
+                <div class="scene" id="full-more" hidden>
+                    <section><h3>Why there was no space</h3>
+                        <div class="texts" id="why"></div></section>
+                    <section><h3 id="seeds-name">All seeds of the four traces</h3>
+                        <div class="scroll" id="seeds-box" tabindex="0" role="region" aria-labelledby="seeds-name">
+                            <table class="named" id="seeds"><thead></thead><tbody></tbody></table></div>
+                        <p class="fact" id="seeds-fact"></p></section>
+                    <p class="big" id="verdict"></p>
+                    <section><h3>What was played here</h3>
+                        <div class="texts" id="full-notes"></div></section>
+                </div>
+                <div class="scene" id="break-more" hidden>
+                    <section><h3>The calls, and what came back</h3>
+                        <ol id="calls"></ol></section>
+                    <p class="big" id="outcome"></p>
+                    <p class="fact" id="bytes"></p>
+                </div>
+            </div>
+            <section id="truth" hidden><h3>lite-tlsf</h3>
+                <table class="named"><tbody id="truth-rows"></tbody></table>
+                <p class="fact" id="truth-fact"></p></section>
+        </div>
+    </div></main>
+    <footer id="foot"></footer>
+    <noscript>This page runs the allocator in your browser, so it needs JavaScript.</noscript>
+</div>
+<script type="module" src="./lab-page.mjs"></script>
+</body>
+</html>

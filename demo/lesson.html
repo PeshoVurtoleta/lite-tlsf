@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>How a range allocator works: lite-tlsf</title>
+    <meta name="description" 
+        content="Ten small steps with a real allocator: ranges, holes, handles, and the two ways to be full.">
+    <!-- MIT (c) Zahary Shinikchiev. Repo-only: never in files[]. Words: lesson.mjs. Behaviour: lesson-page.mjs. -->
+    <style>
+        :root {
+            color-scheme: light dark;
+            --bg: #eef2f4;
+            --paper: #ffffff;
+            --ink: #16222c;
+            --soft: #526270;
+            --line: #c3ced5;
+            --used: #1f5f8b;
+            --on-used: #ffffff;
+            --hole: #f6f8f9;
+            --hatch: #aebcc6;
+            --edge: #3d5363;
+            --grid: #d3dce1;
+            --changed: #cc4309;
+            --seen: #6a3cc0;
+        }
+        @supports (color: oklch(0 0 0)) { :root {
+            --bg: oklch(0.959 0.005 228.8);
+            --paper: oklch(1.000 0.000 89.9);
+            --ink: oklch(0.246 0.026 244.2);
+            --soft: oklch(0.488 0.030 244.9);
+            --line: oklch(0.845 0.015 235.4);
+            --used: oklch(0.467 0.096 243.1);
+            --on-used: oklch(1.000 0.000 89.9);
+            --hole: oklch(0.978 0.003 228.8);
+            --hatch: oklch(0.787 0.021 238.7);
+            --edge: oklch(0.431 0.038 240.3);
+            --grid: oklch(0.889 0.012 231.7);
+            --changed: oklch(0.572 0.182 38.2);
+            --seen: oklch(0.487 0.194 293.9);
+        } }
+        @media (prefers-color-scheme: dark) { :root {
+            --bg: #10181e;
+            --paper: #17222a;
+            --ink: #e6edf1;
+            --soft: #9db0bc;
+            --line: #33444f;
+            --used: #5aa5d8;
+            --on-used: #08131a;
+            --hole: #1b2830;
+            --hatch: #465b69;
+            --edge: #8299a7;
+            --grid: #2b3b45;
+            --changed: #ff8a4c;
+            --seen: #bda3f7;
+        } }
+        @supports (color: oklch(0 0 0)) { @media (prefers-color-scheme: dark) { :root {
+            --bg: oklch(0.204 0.017 241.0);
+            --paper: oklch(0.245 0.022 240.3);
+            --ink: oklch(0.942 0.009 232.4);
+            --soft: oklch(0.746 0.027 235.5);
+            --line: oklch(0.377 0.029 236.9);
+            --used: oklch(0.694 0.106 240.4);
+            --on-used: oklch(0.180 0.022 237.3);
+            --hole: oklch(0.269 0.023 235.8);
+            --hatch: oklch(0.459 0.034 237.7);
+            --edge: oklch(0.670 0.033 234.7);
+            --grid: oklch(0.343 0.027 236.0);
+            --changed: oklch(0.751 0.161 46.8);
+            --seen: oklch(0.769 0.120 297.7);
+        } } }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0; background: var(--bg); color: var(--ink);
+            font: 1.0625rem/1.55 "Avenir Next", "Segoe UI", system-ui, sans-serif;
+        }
+        .wrap { max-width: 72rem; margin: 0 auto; padding: 0 1rem 3rem; }
+        header { padding: 1.5rem 0 1rem; display: flex; flex-wrap: wrap; gap: 0.25rem 1.5rem; align-items: baseline; }
+        h1 { font-size: 1.125rem; font-weight: 600; margin: 0; }
+        header p { margin: 0; color: var(--soft); font-size: 0.9375rem; }
+        a { color: inherit; }
+        h2 { font-size: clamp(1.625rem, 1.2rem + 2vw, 2.5rem); line-height: 1.15; font-weight: 600;
+            letter-spacing: -0.015em;            margin: 1.75rem 0 0.75rem; text-wrap: balance; }
+        h2:focus { outline: none; }
+
+        nav ol { list-style: none; margin: 0; padding: 0; display: flex; gap: 0.25rem;
+            overflow-x: auto; scrollbar-width: thin; }
+        nav li { flex: 1 0 auto; }
+        nav button {
+            width: 100%; border: 0; border-top: 3px solid var(--line); background: none; color: var(--soft);
+            padding: 0.5rem 0.375rem 0.5rem 0; text-align: left; font-size: 0.8125rem; line-height: 1.25;
+            white-space: nowrap;
+        }
+        nav button b { display: block; font-weight: 600; font-variant-numeric: tabular-nums; }
+        nav button.seen { border-top-color: var(--hatch); }
+        nav button[aria-current] { border-top-color: var(--changed); color: var(--ink); }
+
+        .lead { max-width: 44rem; margin: 0 0 1rem; }
+        .stage { position: sticky; top: 0; z-index: 1; background: var(--bg); padding: 0.5rem 0 0.75rem; }
+        .strip + .strip { margin-top: 0.5rem; }
+        .strip h3, .book h3 { margin: 0 0 0.25rem; font-size: 0.875rem; font-weight: 600; }
+        canvas { display: block; width: 100%; }
+        .strip canvas { height: 3.5rem; }
+        #buffers canvas { height: 5rem; }
+        #lists canvas { height: 13rem; touch-action: manipulation; }
+        #lists canvas[tabindex] { cursor: pointer; }
+        .fact { margin: 0.25rem 0 0; color: var(--soft); font-size: 0.8125rem; line-height: 1.4; }
+
+        .cols { display: grid; gap: 1.5rem 2.5rem; margin-top: 0.75rem; }
+        @media (min-width: 60rem) { .cols { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); } }
+        .book { display: grid; gap: 1.25rem; align-content: start; }
+        :is(.cols, .book) > * { min-width: 0; }
+        fieldset { border: 0; margin: 0 0 1.25rem; padding: 0; }
+        legend { padding: 0; font-weight: 600; margin-bottom: 0.375rem; }
+        .options { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; }
+        .options label { display: inline-flex; gap: 0.5rem; align-items: center; min-height: 2.75rem; cursor: pointer; }
+        input { accent-color: var(--used); }
+        input[type="radio"] { width: 1.125rem; height: 1.125rem; margin: 0; }
+        input[type="range"] { width: 100%; height: 2.75rem; margin: 0; }
+        #verdict { margin: 0; min-height: 1.55em; font-size: 0.9375rem; }
+
+        button { font: inherit; color: inherit; cursor: pointer; }
+        .do { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1rem; }
+        .do button, .walk button {
+            min-height: 2.75rem; padding: 0.375rem 1rem; border: 1px solid var(--edge); border-radius: 0.25rem;
+            background: var(--paper);
+        }
+        .do button:first-child:not(:disabled), #next:not(:disabled) {
+            background: var(--used); border-color: var(--used); color: var(--on-used);
+        }
+        .do button:disabled, .walk button:disabled { opacity: 0.45; cursor: default; }
+        #again { border-color: transparent; background: none; text-decoration: underline;
+            text-underline-offset: 0.2em; }
+        :is(a, button, input, canvas):focus-visible { outline: 3px solid var(--changed); outline-offset: 2px; }
+        @media (hover: hover) {
+            .do button:not(:disabled):hover, .walk button:not(:disabled):hover { border-color: var(--ink); }
+            nav button:hover { color: var(--ink); }
+        }
+        #said { margin: 0; min-height: 6.2em; overflow-wrap: anywhere; }
+        #remember { margin: 0.75rem 0 0; padding-top: 0.75rem; border-top: 1px solid var(--line); font-size: 1.25rem;
+            line-height: 1.35; font-weight: 600; text-wrap: balance; }
+
+        .scroll { overflow-x: auto; }
+        table { border-collapse: collapse; width: 100%; font-size: 0.8125rem; font-variant-numeric: tabular-nums;
+            background: var(--paper); }
+        th, td { padding: 0.3125rem 0.625rem; text-align: right; border-bottom: 1px solid var(--line);
+            white-space: nowrap; }
+        th { font-weight: 600; color: var(--soft); }
+        #counters :is(th, td):first-child { text-align: left; }
+        #counters td { font-size: 1.125rem; }
+        tr.changed td { box-shadow: inset 0 2px var(--changed), inset 0 -2px var(--changed); font-weight: 600; }
+        tr.next td { background: var(--hole); }
+        @media (max-width: 40rem) {
+            nav ol { gap: 0.125rem; }
+            nav li { flex: 1 1 0; }
+            nav button { height: 2.75rem; font-size: 0; } /* the names stay for screen readers */
+            nav button b { font-size: 0.9375rem; }
+            .strip canvas { height: 2.75rem; }
+            #buffers canvas { height: 3.5rem; }
+            th, td { padding-inline: 0.4375rem; }
+        }
+        @media (max-height: 36rem) { .stage { position: static; } }
+
+        .walk { display: flex; justify-content: space-between; gap: 1rem; margin-top: 2rem; }
+        footer { margin-top: 2rem; color: var(--soft); font-size: 0.8125rem; max-width: 44rem; }
+        [hidden] { display: none !important; }
+    </style>
+</head>
+<body>
+<div class="wrap">
+    <header>
+        <h1>How a range allocator works</h1>
+        <p>Ten steps. Every number is worked out while you click.</p>
+        <p>Which free range is taken, where a block goes and which handle it gets is what this version does today, not
+            a promise. The README says what is promised.</p>
+        <p><a href="./index.html">The lab</a> shows the same allocator at work, with your own requests.</p>
+    </header>
+    <nav aria-label="Steps"><ol id="steps"></ol></nav>
+    <main>
+        <h2 id="question" tabindex="-1"></h2>
+        <p class="lead" id="lead"></p>
+        <div class="stage">
+            <section class="strip" id="buffers" hidden><h3>A buffer for each mesh</h3>
+                <canvas role="img" aria-labelledby="buffers-fact"></canvas>
+                <p class="fact" id="buffers-fact"></p></section>
+            <section class="strip" id="strip-a" hidden><h3></h3>
+                <canvas role="img" aria-labelledby="strip-a-fact"></canvas>
+                <p class="fact" id="strip-a-fact"></p></section>
+            <section class="strip" id="strip-b" hidden><h3></h3>
+                <canvas role="img" aria-labelledby="strip-b-fact"></canvas>
+                <p class="fact" id="strip-b-fact"></p></section>
+        </div>
+        <div class="cols">
+            <div class="talk">
+                <fieldset id="guess"><legend></legend><div class="options"></div>
+                    <p id="verdict" aria-live="polite"></p></fieldset>
+                <label id="slide" hidden><span></span><input type="range" step="1"></label>
+                <div class="do" id="actions"></div>
+                <p id="said" aria-live="polite"></p>
+                <p id="remember" hidden></p>
+            </div>
+            <div class="book">
+                <section id="counters" hidden><h3>Counted</h3>
+                    <div class="scroll"><table><thead></thead><tbody></tbody></table></div></section>
+                <section id="lists" hidden><h3>Lists of holes, by size</h3>
+                    <canvas></canvas><p class="fact" id="lists-fact"></p></section>
+                <section id="rows" hidden><h3>The allocator's table</h3>
+                    <div class="scroll"><table><thead></thead><tbody></tbody></table></div>
+                    <p class="fact"></p></section>
+            </div>
+        </div>
+        <div class="walk">
+            <button type="button" id="back">Back</button>
+            <button type="button" id="again">Start again</button>
+            <button type="button" id="next">Next step</button>
+        </div>
+    </main>
+    <footer id="foot"></footer>
+    <noscript>This lesson runs the allocator in your browser, so it needs JavaScript.</noscript>
+</div>
+<script type="module" src="./lesson-page.mjs"></script>
+</body>
+</html>
