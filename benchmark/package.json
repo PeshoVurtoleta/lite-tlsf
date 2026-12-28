@@ -1,0 +1,14 @@
+{
+  "name": "lite-tlsf-benchmark",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Rival allocators for the lite-tlsf benchmark. Never shipped, never a dependency of the package.",
+  "type": "module",
+  "license": "MIT",
+  "dependencies": {
+    "@humanwhocodes/memory": "0.2.0",
+    "@thi.ng/malloc": "6.1.155",
+    "memory-allocator": "0.2.0",
+    "playcanvas": "2.25.0"
+  }
+}

@@ -1,0 +1,360 @@
+{
+  "audioSizes": {
+    "file": "audio-sizes.csv",
+    "sha256": "b83cf9e70e4da087dcb5f03df55182cea3481ec79b9dfd91c1d2ba2913afb21d"
+  },
+  "traces": [
+    {
+      "groups": "RB",
+      "heap": 134217728,
+      "jsonBytes": 2683915,
+      "jsonSha256": "437700a6f4bb371c01007da8703ff78a11bd8e2329dbecec4a541b2a413b4e03",
+      "label": "sizes measured, order assumed",
+      "name": "khronos-real",
+      "packedBytes": 76015,
+      "packedSha256": "55791dc87b8172bf89d4ed125320ed63e9ea1140df856e57a438efd7430d7e11",
+      "seeds": 40,
+      "streams": {
+        "1": "454413242e93ce56dbc080f07bd4ffffb550acfe3f5f1e8b3b109819dc41d105",
+        "4": "bb295a6368c3fca71cd98128dc09167ee459ea1b4f22459f6631d3a1f98405ed",
+        "4a12": "64e334fabb00f369b9e64f85862354673c0917ad8da5286540eb47b8acfb2e8a",
+        "4a3": "51874a9fad8aad59f371b4c26cfce6d842617fca4b32fed4890649f0298f065e",
+        "4a6": "66ea48b082ea34ded00aeebdf5d08453d4c22f8b188751482eff4254cabbfcd9"
+      },
+      "use": "golden"
+    },
+    {
+      "groups": "RB",
+      "heap": 33554432,
+      "jsonBytes": 3792221,
+      "jsonSha256": "c4caf44d476b7c1f09b54dd82a2ed32a0dd0576e2f460b27ca8a7646b25be53a",
+      "label": "sizes measured, order assumed",
+      "name": "tiles-dingo",
+      "packedBytes": 1129022,
+      "packedSha256": "6951947cc4e6fce97bdf5ba4292aacd010940c97eac17d3bc1c3efb3c67cf419",
+      "seeds": 40,
+      "streams": {
+        "1": "c194f168a5f113c01801f3fd9486238c893b22d1a230ed4d3071f808c9d61450",
+        "4": "f2e40067dc298738f9c25bf8f486dca78d2b079d2113cd48dc7495a86bf9dcfc",
+        "4a12": "8c35639bc554ab9c9c32efc2e603e956744b517136b0514733dcedfc7b17d0f2",
+        "4a3": "672a62f7114cca1b3e08f38fe26e910cae9702e0740cfcca506d06b4a3fe810e",
+        "4a6": "a5460179eea6d4ba06389c93b186e3567f111807ce649162ac80478e77a40d97"
+      },
+      "use": "golden"
+    },
+    {
+      "groups": "RB",
+      "heap": 2097152,
+      "jsonBytes": 3250800,
+      "jsonSha256": "af2bd87a8b084e53e2ec8cf95bdca1e16b5186187df42207dec54c5e382e7dbf",
+      "label": "sizes measured, order assumed",
+      "name": "nodeperf",
+      "packedBytes": 628881,
+      "packedSha256": "1d846b7f16a01b640c26016288792d54990d3966cf57fe0ea77a68d1c3211255",
+      "seeds": 40,
+      "streams": {
+        "1": "95df99dff5ed2fe4c2825373041decc59c6300bf0063aaf09967d557e42b8131",
+        "4": "df844be6ea2f27c2a7b4925c57961ff6d35ddd922e484e34a120cbf897963c2f",
+        "4a12": "f3f737c028a3f7c0a0e979843e94bec3d884369704f3bd0ccd8f8925fb1af1a4",
+        "4a3": "c0eda2d8762533a3b760ee39864fd9695e49b431c94818aedaae78f290445158",
+        "4a6": "17b4cbebc98167903f94c7e926950ee1cde0c2241426dc327b7df690dcc80146"
+      },
+      "use": "golden"
+    },
+    {
+      "groups": "RB",
+      "heap": 6291456,
+      "jsonBytes": 2876814,
+      "jsonSha256": "6981e80c8539d452e2db68072f5ae89c9e04621724a761fdd581b29cef45647a",
+      "label": "synthetic",
+      "name": "phase-6M",
+      "packedBytes": 1081004,
+      "packedSha256": "e333ded5e57a73cb364f7042225b3ce04346e0db96a1382aadc563a91c6a1e9b",
+      "seeds": 40,
+      "streams": {
+        "1": "0cff55fea8774575c475ed5c3f4bb9ceb33f0a48ba6ea27a32d01597e082101d",
+        "4": "9340e8b334159854de8794ebcd03fc9fa3c817382f7894674b201f350e78c811",
+        "4a12": "be7cc84a5c5a7ad4abc7802fed52db097f898af03d948fe4593ec46a19ba3cd3",
+        "4a3": "9aca850bd0a325fdef603131daec5c5e71abd8e86b24bf548cf38ede247a77cb",
+        "4a6": "3e4c6053377f0b05501564df9b9bb30f13767b411a041bb356d6ff3da6c6d8a7"
+      },
+      "use": "golden"
+    },
+    {
+      "groups": "RB",
+      "heap": 33554432,
+      "jsonBytes": 7684126,
+      "jsonSha256": "b7a5e14f4ed80a0fc5be02228b9105a9ef1b6e794292a9eeac69c2bb761fd2a2",
+      "label": "synthetic",
+      "name": "mesh-32M",
+      "packedBytes": 1913424,
+      "packedSha256": "da0c703c70b9e9004e3f06cc018b70d44a7f508fe4093e4140da3105448bc76f",
+      "seeds": 40,
+      "streams": {
+        "1": "8a5d26ed75f811eda1c5cdfd0a75b4e3eb4e50649543e73ccb41a09c5da41575",
+        "32": "a6ab12db35ca496c36da21311d5f359aad09876739c3f4a7b37eb90169c5b751",
+        "4": "10e84e5d9122a997266bece4a1434a0d90449c059d6948fcd2268b8dff7a8ddf",
+        "4a12": "91034d807a24575edc0c74392ff367d413c8840adcc90bc8213da5af80398aca",
+        "4a3": "104b07aeabcfffb9c80f80fecb531fb2eb806307aef067d97d31acc4101b90cb",
+        "4a6": "334bc523ed67c19c9f4949cf762780f4ba118aa308b061c61e4d35576e021fdd"
+      },
+      "use": "golden"
+    },
+    {
+      "groups": "RB",
+      "heap": 1048576,
+      "jsonBytes": 2069136,
+      "jsonSha256": "1bcb65199df06a72b7948a969f6e9def2bb3988624c40881d1582bfaf5524bb1",
+      "label": "synthetic",
+      "name": "msg",
+      "packedBytes": 504489,
+      "packedSha256": "6b425ac399275ffd17749e572bb41d25ce0806e33c82736c4d0925671fefe8e6",
+      "seeds": 40,
+      "streams": {
+        "1": "072cfd7252e996765f6ea5377d068e45f9cb990f24c6b6e292369459d25462aa",
+        "4": "b37e63a0bba4d1fc8326d0767776068be57ea0c4c0ccc904a408d3ab7a258094",
+        "4a12": "b397451b6c4fd5acf9da7e51f3024f7aaed9223089729ae876a7035461082497",
+        "4a3": "7a1da031d4ecbd1e9fd06509a07ef496601c40ab42e5a580cbe81f3b3817b0fb",
+        "4a6": "c3a9ab0123188ef4e00afd83d5fe0377ce62770be5d2e9d644ec5f90dab6ba74"
+      },
+      "use": "golden"
+    },
+    {
+      "groups": "RB",
+      "heap": 4194304,
+      "jsonBytes": 8314676,
+      "jsonSha256": "b411c0f2002a2b9de7844b6dfce6eafe239330edf987c97b2dc151349d7f9394",
+      "label": "synthetic",
+      "name": "repeat-prim",
+      "packedBytes": 1339230,
+      "packedSha256": "b239fc70999fd6f9cced8f90e22a7cd13451436c680c0b11b9753016bfc64c64",
+      "seeds": 40,
+      "streams": {
+        "1": "23d12c2f2c6b598090a633de9e8f7c1a39ef64f388f406b836498f8c55815cc7",
+        "4": "3bdc8a459d0142124bcdd2df80493f7a08dc6b36ac01d20a4bf6e26a7650658f",
+        "4a12": "7ee351239a761282c91ab3e1bfc2fd1be925dd75ea54d5c56bdba4cf3683cb48",
+        "4a3": "2a6654b9e3eca87c613230d3ccad1b628936588ed84ff1672b641c355b91f546",
+        "4a6": "ae70ee8b180dd73a1fd1c8f53685a8888cbe2b0ed229c84a91b23d8d07761543"
+      },
+      "use": "golden"
+    },
+    {
+      "groups": "RB",
+      "heap": 1048576,
+      "jsonBytes": 4323489,
+      "jsonSha256": "9e00fe6c2a12a100ee4b6efdce4043aa862553d47ed738e0846362e1752ccbbe",
+      "label": "synthetic",
+      "name": "repeat-near",
+      "packedBytes": 1105508,
+      "packedSha256": "46e6b58b286ba591457bd933d7f378cbf8911ab72af00815935a92b6ba6ad0cc",
+      "seeds": 40,
+      "streams": {
+        "1": "7c2b057a8f5ecfc016c161d9412cf3b204d28ed23278163356b96fe22b14f3b6",
+        "4": "a9cd9fb5a580d50dda97f590bf89f2f03ea0d50b2bbab8631d174fc38fcc753a",
+        "4a12": "a502db66e51672cd753d16418af14577312be272d504fade9a4e72426e7275e3",
+        "4a3": "016530dbb0e2c2837f8544d5b3bf92e6358eea447ed5d3fd39ddd2e68c1e50ba",
+        "4a6": "559db37dc2b36bcefd438129afdb50b521161c04637df990476d8cd892397365"
+      },
+      "use": "golden"
+    },
+    {
+      "groups": "RB",
+      "heap": 4194304,
+      "jsonBytes": 4183582,
+      "jsonSha256": "568e0f49b09a968d0a47b7e9802bd5594754b2628b885f79068d971501781f03",
+      "label": "synthetic",
+      "name": "grow",
+      "packedBytes": 963991,
+      "packedSha256": "b815202b77a4e7838f0abd5bc8a977b552a92c2aa6921b32dd82b074cd330eca",
+      "seeds": 40,
+      "streams": {
+        "1": "df19fab07a7266f0be36ac4960257763043a93a95ac4226ae829ea42d775c59e",
+        "4": "a90bd3286583a68ddd93c2c0089673bfbd7a43ead7941a7bd28438f156771d3e",
+        "4a12": "7fb4192e5f1216227fdd87152c0ac03562853a8037fb77b8fce697f6ac2349fb",
+        "4a3": "25f10009fbfc3ff8ffac50e6051faef2c1f8d1b734b266da9779aac760c0898c",
+        "4a6": "ea803964b8676750ca587652bd70cb6fdde33b6e9ac894f3c3eefb701e3b6744"
+      },
+      "use": "golden"
+    },
+    {
+      "groups": "RB",
+      "heap": 67108864,
+      "jsonBytes": 1679739,
+      "jsonSha256": "05082701f711e794d2bba420c3adcc619f0bab314700f96039257dc3048f221a",
+      "label": "sizes measured, order assumed",
+      "name": "khronos-156",
+      "packedBytes": 67729,
+      "packedSha256": "7eb0d424f7f1b175c636bbe81e58275babd402fc70dbece51a78738544e4fefe",
+      "seeds": 40,
+      "streams": {
+        "1": "2a9220c457ddf32a31df91046fee5da9380fcf5ffcdac011988f82a0d884c34d",
+        "4": "75565ce46f3086822466873ab23e7537769840f42a41f976a81fa1e158a5fd92",
+        "4a12": "df2c1486fcc7c7edef6c8c8a2269452355748c8854a92d3593fd78e76a6fb240",
+        "4a3": "69b2565581f6de785c0f568dd382ae88938c5a50cce39c7ffed6bd995908674d",
+        "4a6": "4f6ade3354dad3ca588045efd20ae33178d1e8d8b036a26518a985a724709d34"
+      },
+      "use": "fill"
+    },
+    {
+      "groups": "RB",
+      "heap": 8388608,
+      "jsonBytes": 465801,
+      "jsonSha256": "91bbd1d69245488cfcee15682a176a5fe560b244eadf84a56697899260564ad4",
+      "label": "sizes measured, order assumed",
+      "name": "tiles-legion",
+      "packedBytes": 116241,
+      "packedSha256": "fc488b2ce38413916d3e11942f29305721a87fd27b0b8996fc5d828afe836e14",
+      "seeds": 40,
+      "streams": {
+        "1": "2d3d0ecf9dd22fe8284310dd63cfc751164445c78c80e22d21cf539cba8efaf0",
+        "4": "fc891bd57dd016ea5e42bfc0f09928270544ae46dc957e8f48a1f7ea9e1bc9f6",
+        "4a12": "fdbfb34190b8226a3ba6ba75a6a125b6b6ad53c12be1cf9e171e67dbe4999db2",
+        "4a3": "74dfa1947e66740482687015be16121f86633d130c7dfc597000486d7da454d6",
+        "4a6": "cf055164c043bf5a857627957241ee7539ced9d7a6dbfc926f98fd80a1e6e26c"
+      },
+      "use": "fill"
+    },
+    {
+      "groups": "RB",
+      "heap": 67108864,
+      "jsonBytes": 769735,
+      "jsonSha256": "4be7bfe288c058482eedd8d8de9ebe7edc7d3c317a2c444ae1fda06f8425620c",
+      "label": "sizes measured, order assumed",
+      "name": "tiles-m20",
+      "packedBytes": 156219,
+      "packedSha256": "fe9c4913e52b9c6b37e305b9e8370d2757259a493e2fac34b395b8758a79b205",
+      "seeds": 40,
+      "streams": {
+        "1": "71541ab184eec685b37a6490a951f375a06a2aa2ae96bad8c0f1b46b405be7d7",
+        "4": "2190d13b8b19c370a6c63f162f69b41554146641f4f4a668a2b8cb7c7d5510c8",
+        "4a12": "478a5444e1b301448dbe25cfa57b36bbfa14426e1dc5e2a8ccb174c5964dd2e6",
+        "4a3": "879f6b051382f1d6ab963a9491403b4881a0d4ea401662efca99ee5682b04e71",
+        "4a6": "a8439b0f909876e8e3396bd28b7fdd15a855baf8bb139fabb5404c55969c5690"
+      },
+      "use": "fill"
+    },
+    {
+      "groups": "RB",
+      "heap": 16777216,
+      "jsonBytes": 3046833,
+      "jsonSha256": "e76b1329048b7bcf03a757e6e8cac8c90b08d8381d43b3161c6a807c8cc2e941",
+      "label": "sizes measured, order assumed",
+      "name": "tiles-schiphol",
+      "packedBytes": 699775,
+      "packedSha256": "aa1d7c404ba1ec4bdda2d627d95e2abd1ce244457adbd9d9dc4e983f97ec6a0c",
+      "seeds": 40,
+      "streams": {
+        "1": "7b3a20d4bfaf64cb6d2101b907c854e4d43bf14dbec0848eb67859ba4856f0fa",
+        "4": "287905e256e1dbb894492e2f5c3ede8d9521022df309e5dd7a88441b3839f92b",
+        "4a12": "01544acccf720f7f30c5fcb9e4f95221dc03c426287bb85eaf837a1c6f5cef62",
+        "4a3": "e558925d56e491939beae600f7468bb7246807c3ec714edbdbc820e361751330",
+        "4a6": "df40109d3a8fa3de5e9db7e76e384cde55e79c61b9b55baf98d7877ad7997f7c"
+      },
+      "use": "fill"
+    },
+    {
+      "groups": "B",
+      "heap": 134217728,
+      "jsonBytes": 1156600,
+      "jsonSha256": "832fd8242d218aab4ac4b88f01a8e5b46ff8b53492761391b079aae4704f8d34",
+      "label": "sizes measured, order assumed",
+      "name": "audio",
+      "packedBytes": 328747,
+      "packedSha256": "7dd9821927a56730ee149654cb956bb2cd58a4dd7c962422c81694d6f18b7bd9",
+      "seeds": 40,
+      "streams": {
+        "1": "d388075d6b733bf0ca77c675130d8b30312db2325a2ffaed26fffc12ba9c3405"
+      },
+      "use": "fill"
+    },
+    {
+      "groups": "RB",
+      "heap": 2097152,
+      "jsonBytes": 2603353,
+      "jsonSha256": "c2cb05cd7bcba48128c88277c56b6b19248314a748a44ab966f8743046176a1d",
+      "label": "sizes measured, order assumed",
+      "name": "building",
+      "packedBytes": 458770,
+      "packedSha256": "0705e0a3b764a275a8ae2c957811d2e094548c9b1e1d2e539580a7130f894b55",
+      "seeds": 40,
+      "streams": {
+        "1": "04c8417872f50632be30d3fdc7eedbf2188bbdc040d2592da2540a8c654c0214",
+        "4": "27128622d66c740b3668ed22bde61341d231540f0603c8bb2ec7099699cc0f21",
+        "4a12": "89f4619906a0fc5d3024d21e31ce9beebe5d6a1e1e6afcf81d9326de7e3a0e58",
+        "4a3": "06a8267c48ef0c029cf227dbf8beaab0a8256524b6e9c9e2dbdaff67e1cbf99a",
+        "4a6": "4453953dcc7f118d2c35c5db3285cc8fc3b12e3a8b525b7d086ce6d3481edfb8"
+      },
+      "use": "overhead"
+    },
+    {
+      "groups": "RB",
+      "heap": 4194304,
+      "jsonBytes": 328930,
+      "jsonSha256": "5e8d3c632f6022ab73d485bf20827b2aac14935d45628df4bb170d722526592f",
+      "label": "synthetic",
+      "name": "mesh",
+      "packedBytes": 86165,
+      "packedSha256": "936c229e661c2d7882d898b6be7a73471d1e953257857c8ae577751579aa8c4f",
+      "seeds": 40,
+      "streams": {
+        "1": "eb362498266e9e7e78a42fc029574f5159d8891dd99359501afde5ebdd91145b",
+        "4": "507efd5febe9d9fe7e3130a62101a59f6a5c302e039ec79ad64a98bca679a017",
+        "4a12": "edbfae8edc38a8335f39615130ccdcc4bdcb03ea61c9527facfcecf11a16dda0",
+        "4a3": "589c85e5245294aec7ab8cddc592e81157852242e48494a712a80d7e3b9a3366",
+        "4a6": "c1204e7b75af9d85de6b5fb76a037b5c28261d01bbffc8a9a9d9f25095fdc432"
+      },
+      "use": "overhead"
+    },
+    {
+      "groups": "RB",
+      "heap": 1048576,
+      "jsonBytes": 239777,
+      "jsonSha256": "eafa608793650a5562b1db5ef64991ce98bda0665700ac4530c799fb61c65544",
+      "label": "synthetic",
+      "name": "phase",
+      "packedBytes": 89361,
+      "packedSha256": "e8744646e5dee39643d628115bd3dab2bc76e6af399dffb598c762411b75d5fa",
+      "seeds": 40,
+      "streams": {
+        "1": "3fd74fb83f3b991258e135765c979cf767fa55c8717ee6e7b62689b49718925b",
+        "4": "a4edf7b09902f6ec803f8de0a78bd85c4aead97fa5c91f8379cd81fdad584149",
+        "4a12": "9d3126bc00fe17a83b2336aeba93327c6823ccada5a6871c559acfc3a81774d7",
+        "4a3": "9c93bdb06defe0bffc41eed0c8378f936c60418602f3f5aed8ba196c42b53a4c",
+        "4a6": "630f75f10c47c27b4a2d581fda17d58c29945e868ebb70b9397757ab9ead9c62"
+      },
+      "use": "overhead"
+    },
+    {
+      "groups": "RB",
+      "heap": 589824,
+      "jsonBytes": 8157941,
+      "jsonSha256": "e21fd8cbd784f7c384b02c1380b511d2344a925ed23901a7658dfbe91134545f",
+      "label": "synthetic",
+      "name": "larson",
+      "packedBytes": 2904838,
+      "packedSha256": "07b5141b3d5ff02c92789832610cdb02a0716bab2766cfa6c1701f4c1d1f87fc",
+      "seeds": 40,
+      "streams": {
+        "1": "9b4d95c08773c31ef12d9e06172af7bc0a5c3b5a680a67ce829f8acfad127b94",
+        "4": "cbcbcfb0943e518767d44501f91798011458765c7acde186ec75d2bb1aca080b"
+      },
+      "use": "speed"
+    },
+    {
+      "groups": "RB",
+      "heap": 983040,
+      "jsonBytes": 6399087,
+      "jsonSha256": "ca49d65ce16f1705010f058f73d3f3eb9a41046a4e67991e1cd4da843dee5e32",
+      "label": "synthetic",
+      "name": "phong",
+      "packedBytes": 2125579,
+      "packedSha256": "466b96062e9b9e95bbc934f356d72319ab1261f5c36e1319712caef94e82ee70",
+      "seeds": 40,
+      "streams": {
+        "1": "a006e1ac1d0838c4a2527c71c91a91df126d556997efb78ecdd0670768bfe111",
+        "4": "e5fd3f128878217b0d1c652adbcde20490bd288204843929388a3514f5ce6f57"
+      },
+      "use": "speed"
+    }
+  ]
+}
