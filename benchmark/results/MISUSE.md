@@ -10,14 +10,14 @@ Misuse is the caller's mistake; a row is not a defect by itself.
 | PlayCanvas | playcanvas | 2.25.0 |
 | memory-allocator | memory-allocator | 0.2.0 |
 | humanwhocodes | @humanwhocodes/memory | 0.2.0 |
-| lite-tlsf | @zakkster/lite-tlsf | 1.0.0 |
-| HalfFit | @zakkster/lite-tlsf | 1.0.0, with the three edits of HalfFit.mjs |
+| lite-tlsf | @zakkster/lite-tlsf | 1.0.1 |
+| HalfFit | @zakkster/lite-tlsf | 1.0.1, with the three edits of HalfFit.mjs |
 
 | File | sha256 |
 |---|---|
 | Misuse.mjs | 2126b94d9db96d10fe4fe30b2ed3dcb52126121eaa10b1540451734cb9790fcb |
 | HalfFit.mjs | d69b87680b42a571e1103081153897adb687b03c647c6e8d397d12a1cc1d6a91 |
-| ../Tlsf.js | 688cf094ae3a22adafac4a91ef27ada7fced9d4c125af66bb25c18f77fe0fddb |
+| ../Tlsf.js | 680a3c0053ab98cc3785df20c79d481e55e3da5b89345d394f64f16f2bda4f43 |
 
 ## The answers
 

@@ -169,7 +169,7 @@ Node.
 ## What is not here yet
 
 The work per call; what is still free when the block table is full because it was made too small; all timing. The
-AssemblyScript allocator, which needs a compiler. A resize in place: version 1.0.0 has none.
+AssemblyScript allocator, which needs a compiler. A resize in place: version 1.0.1 has none.
 
 ## What is not a claim
 

@@ -2,7 +2,7 @@
 
 Written by Report.mjs from the counts of Matrix.mjs. How it is counted and what each word means: METHODOLOGY.md. Counts only: there is no timing here.
 
-Made from a counts file with sha256 ea0efa40558e782b816c68429b2da290f347afea77858831b5e3ef4f38b6dbfc. That file is not in git; Matrix.mjs makes it again.
+Made from a counts file with sha256 a4d86cccb7fef5d39b317bb4d64050045ea2dec1d74c032674eb89237a4e7308. That file is not in git; Matrix.mjs makes it again.
 
 - noop, bumpFloor and `new Uint8Array(n)` are not in these tables. noop places nothing. bumpFloor never takes space back and exists for timing; bump covers its fill. `new Uint8Array(n)` has no range to fill.
 - draft4 is a frozen draft, a reference for counts, not the published module. That one is pool.
@@ -22,7 +22,7 @@ Node v26.8.2, darwin arm64. @humanwhocodes/memory 0.2.0, @thi.ng/malloc 6.1.155,
 | Pool.mjs | 2726e3f2d87597a75e918573d0f5efdbb204a7b617287172a381616dbc369f67 |
 | HalfFit.mjs | d69b87680b42a571e1103081153897adb687b03c647c6e8d397d12a1cc1d6a91 |
 | Oracle.mjs | 5065222dccd5ad6af13583e55f56d1df47cb5ad8b7c9c93e865ed798b802efd1 |
-| ../Tlsf.js | 688cf094ae3a22adafac4a91ef27ada7fced9d4c125af66bb25c18f77fe0fddb |
+| ../Tlsf.js | 680a3c0053ab98cc3785df20c79d481e55e3da5b89345d394f64f16f2bda4f43 |
 | package-lock.json | 87ecee8e5284c667b53fbf14dced7f49b898dc90d9b0cb64c5e45d48a5a32f51 |
 | traces/MANIFEST.json | ec49139b9ae57a97124f0fc1f9bfbd7a5cdd68c6c94b9274b0677f4670b9d936 |
 
@@ -89,8 +89,8 @@ Made from the fields of the adapters. A `no` says that the adapter does not offe
 | bump | model of three.js BatchedMesh, written from reading; version own | yes, padded by the adapter | yes | yes | yes | no | no | yes |
 | firstFit | first fit over one free list (must-fail control for bounded work); version own | yes, padded by the adapter | yes | yes | no | no | yes | yes |
 | draft4 | draft 4 (reference, metadata inside, counts only); version draft 4, sha256 6eb9abad | no | no | no | no | no | yes | yes |
-| pool | @zakkster/lite-tlsf RangeAllocator; version 1.0.0, Tlsf.js sha256 688cf094 | yes | yes | yes | no | no | yes | yes |
-| halfFit | HalfFit: the pool with one level of lists, nothing else changed (must-fail control for fill); version 1.0.0 with three edits, Tlsf.js sha256 688cf094 | yes | yes | yes | no | no | yes | yes |
+| pool | @zakkster/lite-tlsf RangeAllocator; version 1.0.1, Tlsf.js sha256 680a3c00 | yes | yes | yes | no | no | yes | yes |
+| halfFit | HalfFit: the pool with one level of lists, nothing else changed (must-fail control for fill); version 1.0.1 with three edits, Tlsf.js sha256 680a3c00 | yes | yes | yes | no | no | yes | yes |
 | playcanvasStep | PlayCanvas BlockAllocator, defrag(16); version 2.25.0 | yes, padded by the adapter | yes | yes | yes | no | yes | no |
 
 - playcanvas, resizes a block: no, the module has no call that changes the size of a block
@@ -106,10 +106,10 @@ Made from the fields of the adapters. A `no` says that the adapter does not offe
 - draft4, can grow: no, the heap has a fixed length
 - draft4, moves blocks: no, the module has no call that moves live blocks
 - draft4, resizes a block: no, not used here: the caller does alloc, copy, free, the same for every contestant
-- pool, moves blocks: no, version 1.0.0 has no call that moves live blocks
-- pool, resizes a block: no, version 1.0.0 has no call that changes the size of a block
-- halfFit, moves blocks: no, version 1.0.0 has no call that moves live blocks
-- halfFit, resizes a block: no, version 1.0.0 has no call that changes the size of a block
+- pool, moves blocks: no, version 1.0.1 has no call that moves live blocks
+- pool, resizes a block: no, version 1.0.1 has no call that changes the size of a block
+- halfFit, moves blocks: no, version 1.0.1 has no call that moves live blocks
+- halfFit, resizes a block: no, version 1.0.1 has no call that changes the size of a block
 - playcanvasStep, resizes a block: no, the module has no call that changes the size of a block
 - playcanvasStep, says when a free is wrong: no, the module never says that a free failed
 
@@ -122,8 +122,8 @@ Made from the fields of the adapters. A `no` says that the adapter does not offe
 | memoryAllocator | memory-allocator, kept to one buffer; version 0.2.0 | one alignment for the whole pool, not the module's: the adapter rounds every size up to it | yes | no | no | no | no | no |
 | humanwhocodes | @humanwhocodes/memory, padded by the adapter; version 0.2.0 | one alignment for the whole pool, not the module's: the adapter pads every block (4 B at align 8, 12 B at align 16) | no | no | no | no | no | yes |
 | firstFit | first fit over one free list (must-fail control for bounded work), unit 8 B; version own | one alignment for the whole pool | yes | yes | no | no | yes | yes |
-| pool | @zakkster/lite-tlsf RangeAllocator, unit 8 B; version 1.0.0, Tlsf.js sha256 688cf094 | one alignment for the whole pool | yes | yes | no | no | yes | yes |
-| halfFit | HalfFit: the pool with one level of lists, nothing else changed (must-fail control for fill), unit 8 B; version 1.0.0 with three edits, Tlsf.js sha256 688cf094 | one alignment for the whole pool | yes | yes | no | no | yes | yes |
+| pool | @zakkster/lite-tlsf RangeAllocator, unit 8 B; version 1.0.1, Tlsf.js sha256 680a3c00 | one alignment for the whole pool | yes | yes | no | no | yes | yes |
+| halfFit | HalfFit: the pool with one level of lists, nothing else changed (must-fail control for fill), unit 8 B; version 1.0.1 with three edits, Tlsf.js sha256 680a3c00 | one alignment for the whole pool | yes | yes | no | no | yes | yes |
 
 - thingCompact, tells the size of a block: no, the block size is a protected method (pool.d.ts); no public call tells it
 - thingCompact, can grow: no, the module works on one ArrayBuffer of fixed length and has no call to extend it
@@ -146,10 +146,10 @@ Made from the fields of the adapters. A `no` says that the adapter does not offe
 - humanwhocodes, all freed space comes back as one piece: no, after everything was freed the whole range did not come back as one piece (QUALIFY.md)
 - firstFit, moves blocks: no, the control differs from the pool in the search only; moves are not part of it
 - firstFit, resizes a block: no, not modelled
-- pool, moves blocks: no, version 1.0.0 has no call that moves live blocks
-- pool, resizes a block: no, version 1.0.0 has no call that changes the size of a block
-- halfFit, moves blocks: no, version 1.0.0 has no call that moves live blocks
-- halfFit, resizes a block: no, version 1.0.0 has no call that changes the size of a block
+- pool, moves blocks: no, version 1.0.1 has no call that moves live blocks
+- pool, resizes a block: no, version 1.0.1 has no call that changes the size of a block
+- halfFit, moves blocks: no, version 1.0.1 has no call that moves live blocks
+- halfFit, resizes a block: no, version 1.0.1 has no call that changes the size of a block
 
 ## B-3: fill at the first refusal, fixed length
 

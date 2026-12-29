@@ -4,7 +4,7 @@ Adapters.mjs sha256 06ec04f2fb9be25201ef5f24da2cfef4418fcfe59f09671c0ca5667ec9bc
 Foils.mjs sha256 95e7a138c1349efba0f72b765efce8da11f41b0288b9119389942f43dd0862e5
 Pool.mjs sha256 2726e3f2d87597a75e918573d0f5efdbb204a7b617287172a381616dbc369f67
 HalfFit.mjs sha256 d69b87680b42a571e1103081153897adb687b03c647c6e8d397d12a1cc1d6a91
-../Tlsf.js sha256 688cf094ae3a22adafac4a91ef27ada7fced9d4c125af66bb25c18f77fe0fddb
+../Tlsf.js sha256 680a3c0053ab98cc3785df20c79d481e55e3da5b89345d394f64f16f2bda4f43
 Qualify.mjs sha256 6f22a979bb3caaa2730baabe83bf10de3492087953029f5f862fd160c94f8f4d
 
 ## Group R, 4 bytes per unit, 30% of the requests aligned to one of 1, 3, 5, 6, 7, 12 units
@@ -71,10 +71,10 @@ n/a, with the reason
 - bumpFloor, resize: not modelled
 - bumpFloor, free: the module never says that a free failed
 - bumpFloor, NOT COVERED: no finding, but no unit was ever handed out twice, and the oracle asks for that; its free does nothing, so it never can be
-- pool, compact: version 1.0.0 has no call that moves live blocks
-- pool, resize: version 1.0.0 has no call that changes the size of a block
-- halfFit, compact: version 1.0.0 has no call that moves live blocks
-- halfFit, resize: version 1.0.0 has no call that changes the size of a block
+- pool, compact: version 1.0.1 has no call that moves live blocks
+- pool, resize: version 1.0.1 has no call that changes the size of a block
+- halfFit, compact: version 1.0.1 has no call that moves live blocks
+- halfFit, resize: version 1.0.1 has no call that changes the size of a block
 - noop is not in the table: places nothing: every block lies at 0
 
 ## Group B, 1 byte per unit, one alignment per row
