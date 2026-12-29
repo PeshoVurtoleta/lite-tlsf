@@ -144,7 +144,7 @@ test("control: an unchanged copy passes T1, T2, T4 and the page's check", async 
 function measure(base, lanes) {
     const out = execFileSync(process.execPath, ["--expose-gc", "--min-semi-space-size=64", "--max-semi-space-size=64",
         fileURLToPath(new URL("./_alloc-child.mjs", import.meta.url)), base, ...lanes], { encoding: "utf8" });
-    return JSON.parse(out).lanes;
+    return JSON.parse(out);
 }
 /** What each lane of _alloc-child.mjs must have met, or its zero would say nothing. */
 const MEETS = {
@@ -156,23 +156,102 @@ const MEETS = {
     tickSame256: (m) => m.ends > 0 && m.refused > 0 && m.refusedFirst > 0,
     tickSame4096: (m) => m.ends > 0 && m.refused > 0 && m.refusedFirst > 0, tickFull: (m) => m.ends > 0,
 };
+const lessEmpty = (rounds) => rounds.map(([empty, bytes]) => bytes - empty);
+function median(list) {
+    const a = [...list].sort((x, y) => x - y), k = a.length >> 1;
+    return a.length % 2 === 1 ? a[k] : (a[k - 1] + a[k]) / 2;
+}
+/**
+ * Bytes per call: the median over the rounds of what the window grew by, less the empty window beside it. A few rounds
+ * that read too much or too little change nothing; what every call allocates is in all of them.
+ */
+const figure = (rounds, calls) => median(lessEmpty(rounds)) / calls;
+const listed = (rounds) => "less empty: " + lessEmpty(rounds).join(" ") + "; empty: "
+    + rounds.map((r) => r[0]).join(" ");
 /** 0 = below a hundredth of a byte per call, over 200,000 calls. The smallest object has 12 bytes. */
+function judgeT5(name, { clean, control }, calls, of = figure) {
+    const said = name + ": clean " + listed(clean) + "; control " + listed(control);
+    assert.ok(Math.min(clean.length, control.length) >= 5, "too few rounds without a collection: " + said);
+    assert.ok(of(control, calls) >= 12, "the control does not show its object: " + said);
+    const bytes = of(clean, calls);
+    if (!(Math.abs(bytes) < 0.01)) {
+        throw new C.Red("T5", name + ": " + bytes + " bytes per call (" + listed(clean) + ")");
+    }
+}
 function checkT5(base, ...lanes) {
     const all = measure(base, lanes);
     for (const name of lanes) {
-        const r = all[name], said = name + ": " + JSON.stringify(r);
-        assert.ok(Math.min(r.clean.windows, r.control.windows) >= 3, "too few windows without a collection: " + said);
-        assert.ok(MEETS[name](r.met), "the load does not meet what it should: " + said);
-        assert.ok(r.control.bytes >= 12, "the control does not show its object: " + said);
-        if (!(Math.abs(r.clean.bytes) < 0.01)) throw new C.Red("T5", name + ": " + r.clean.bytes + " bytes per call");
+        const met = all.lanes[name].met;
+        assert.ok(MEETS[name](met), "the load does not meet what it should: " + name + ": " + JSON.stringify(met));
+        judgeT5(name, all.lanes[name], all.calls);
     }
     return all;
 }
 test("T5: what runs per step allocates nothing once warm", (t) => {
-    const all = checkT5(new URL("./", import.meta.url).href, ...Object.keys(MEETS));
-    for (const k in all) t.diagnostic(k + ": " + all[k].clean.bytes + " bytes per call in " + all[k].clean.windows
-        + " windows, control " + all[k].control.bytes + " in " + all[k].control.windows + ", met "
-        + JSON.stringify(all[k].met));
+    const { calls, lanes } = checkT5(new URL("./", import.meta.url).href, ...Object.keys(MEETS));
+    for (const k in lanes) t.diagnostic(k + ": " + figure(lanes[k].clean, calls) + " bytes per call in "
+        + lanes[k].clean.length + " rounds, control " + figure(lanes[k].control, calls) + " in "
+        + lanes[k].control.length + ", met " + JSON.stringify(lanes[k].met) + "; " + listed(lanes[k].clean));
+});
+/** Nine made-up rounds: empty(k) and window(k) in bytes. */
+const rounds = (empty, window, n = 9) => Array.from({ length: n }, (_, k) => [empty(k), window(k)]);
+// LOW: a red run on GitHub (2026-12-29) had a window this far below the empty windows from the start of its process
+const READING = 3000, LOW = 2408;
+/** [what, the clean rounds, "green", "red" or "few"], over 200,000 calls: the limit is 2,000 bytes per window. */
+const MADE_UP = [
+    ["nothing at all", rounds(() => READING, () => READING), "green"],
+    ["one window reads too little", rounds(() => READING, (k) => READING - (k === 4 ? LOW : 0)), "green"],
+    ["one empty window reads too much", rounds((k) => READING + (k === 4 ? LOW : 0), () => READING), "green"],
+    ["four windows read too little", rounds(() => READING, (k) => READING - (k % 2 ? LOW : 0)), "green"],
+    ["four empty windows read too much", rounds((k) => READING + (k % 2 ? LOW : 0), () => READING), "green"],
+    ["four windows read too much", rounds(() => READING, (k) => READING + (k % 2 ? LOW : 0)), "green"],
+    ["five windows read too much", rounds(() => READING, (k) => READING + (k % 2 ? 0 : LOW)), "red"],
+    // the reading makes fewer objects from some point on: between two rounds, or inside one
+    ...[1, 4, 5, 8].map((at) => ["a cheaper reading from round " + at,
+        rounds((k) => READING - (k >= at ? LOW : 0), (k) => READING - (k >= at ? LOW : 0)), "green"]),
+    ...[0, 4, 8].map((at) => ["a cheaper reading inside round " + at,
+        rounds((k) => READING - (k > at ? LOW : 0), (k) => READING - (k >= at ? LOW : 0)), "green"]),
+    ["3,000 bytes in every window", rounds(() => READING, () => READING + 3000), "red"],
+    ["3,000 bytes, and one window reads too little",
+        rounds(() => READING, (k) => READING + 3000 - (k === 4 ? LOW : 0)), "red"],
+    ["3,000 bytes, and four empty windows read too much",
+        rounds((k) => READING + (k % 2 ? LOW : 0), () => READING + 3000), "red"],
+    ["3,000 bytes, and a cheaper reading from round 4",
+        rounds((k) => READING - (k >= 4 ? LOW : 0), (k) => READING + 3000 - (k >= 4 ? LOW : 0)), "red"],
+    ["every window reads too little", rounds(() => READING, () => READING - LOW), "red"],
+    ["1,999 bytes in every window", rounds(() => READING, () => READING + 1999), "green"],
+    ["2,000 bytes in every window", rounds(() => READING, () => READING + 2000), "red"],
+    ["2,000 bytes too few in every window", rounds(() => READING, () => READING - 2000), "red"],
+    ["five rounds are left", rounds(() => READING, () => READING, 5), "green"],
+    ["four rounds are left", rounds(() => READING, () => READING, 4), "few"],
+];
+function verdict(clean, of) {
+    const control = rounds(() => READING, () => READING + 32 * 200000);
+    try { judgeT5("made up", { clean, control }, 200000, of); return "green"; } catch (e) {
+        if (e.name === "Red") return "red";
+        if (/^too few rounds/.test(e.message)) return "few";
+        throw e;
+    }
+}
+test("T5 judges made-up rounds as worked out by hand, and four other rules do not", (t) => {
+    for (const [what, clean, want] of MADE_UP) assert.equal(verdict(clean), want, what);
+    assert.equal(median([10, 9, 1000, 3]), 9.5);
+    const nothing = rounds(() => READING, () => READING);
+    assert.throws(() => judgeT5("made up", { clean: nothing, control: nothing }, 200000), /the control does not show/);
+    assert.throws(() => judgeT5("made up", { clean: nothing, control: nothing.slice(5) }, 200000), /too few rounds/);
+    const smallest = (list) => Math.min(...list);
+    const windows = (r) => r.map((x) => x[1]), empties = (r) => r.map((x) => x[0]);
+    const others = {
+        "the smallest window less the first empty one": (r, n) => (smallest(windows(r)) - r[0][0]) / n,
+        "the smallest difference": (r, n) => smallest(lessEmpty(r)) / n,
+        "the mean difference": (r, n) => lessEmpty(r).reduce((a, b) => a + b) / r.length / n,
+        "the median window less the median empty one": (r, n) => (median(windows(r)) - median(empties(r))) / n,
+    };
+    for (const name in others) {
+        const wrong = MADE_UP.filter(([, clean, want]) => verdict(clean, others[name]) !== want).map((m) => m[0]);
+        assert.ok(wrong.length > 0, name + " is right on every row, so the rows do not tell it from the rule");
+        t.diagnostic(name + " is wrong on: " + wrong.join("; "));
+    }
 });
 
 // --- planted faults ------------------------------------------------------------------------------
@@ -386,6 +465,8 @@ const T5_FAULTS = [
     ["step", "an object with the answer -1", KER, "        w.counts[1]++;\n",
         "        w.counts[1]++;\n        w.last = { h };\n"],
     ["step", "a closure per step", KER, "    w.counts[0]++;\n", "    w.counts[0]++;\n    w.undo = () => slot;\n"],
+    ["step", "an object every thousandth step", KER, "    w.counts[0]++;\n",
+        "    w.counts[0]++;\n    if (w.counts[0] % 1000 === 0) w.last = { slot };\n"],
     ["visits", "an object per question", DEC, "function checkCall(pool, size, align) {\n",
         "function checkCall(pool, size, align) {\n    pool.asked = { size, align };\n"],
     ["visitsAligned", "an array per question about an aligned request", DEC, "    let looks = 0;\n",
@@ -415,6 +496,9 @@ test("T5 reports every planted allocation", (t) => {
         assert.throws(() => checkT5(copy([[file, from, to]]), lane),
             (e) => { t.diagnostic(what + " -> " + e.message); return e.name === "Red"; });
     }
+    // so much that the engine collects inside every window: no figure, and no zero either
+    const heavy = copy([[KER, "    w.counts[0]++;\n", "    w.counts[0]++;\n    w.big = new Array(200).fill(slot);\n"]]);
+    assert.throws(() => checkT5(heavy, "step"), /too few rounds without a collection/);
     t.diagnostic(T5_FAULTS.length + " of " + T5_FAULTS.length + " found");
 });
 

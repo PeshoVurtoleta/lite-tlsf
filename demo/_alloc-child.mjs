@@ -2,13 +2,16 @@
  * _alloc-child.mjs -- T5: bytes per call of everything that a page does per step, measured in a process of its own.
  *   node --expose-gc --min-semi-space-size=64 --max-semi-space-size=64 _alloc-child.mjs <folder url of the demo files>
  *       [lane ..]                                                                       (no lane named: all of LANES)
- * A figure is the SMALLEST growth of several windows, less that of a window without a call, divided by the calls. What
- * a call allocates is in every window; whatever else happens can only add to one. Only the spaces that hold objects
- * are read: compiled code is thrown away at any time, without a collection. A window with a collection does not count.
- * Every lane has its own control, the same loop with one small object per call, judged by the same smallest figure, so
- * a window that reads too little shows there.
- * Prints one JSON line: { idle, lanes: { name: { clean, control, met } } }, clean and control = { windows, bytes,
- * found }, met = what the lane met, for the caller to check. No window left = no figure, a failure for the caller.
+ * It measures in rounds: the growth of the heap over a window without a call, then at once over one of CALLS calls.
+ * What every call allocates is in every round. What comes only now and then, such as the growth of a list that is
+ * kept, can be missing from most rounds and is then not seen. Anything else can move a window up or down: the engine
+ * compiles in the background, which can add more than 200,000 bytes to a window, and the reading makes objects of its
+ * own, fewer of them later in the process, so an empty window from the start is soon out of date. That is why each
+ * round has its own, and why the caller takes the median of the differences. Only the spaces that hold objects are
+ * read: compiled code is thrown away at any time, without a collection. A round with a collection does not count.
+ * Every lane has its own control, the same loop with one small object per call, measured and judged alike.
+ * Prints one JSON line: { calls, lanes: { name: { clean, control, met } } }, clean and control = [[empty, window], ..]
+ * in bytes, met = what the lane met. It judges nothing.
  *
  * A new lane is one more entry of LANES: () => ({ one(i), met() }). one = the call to measure, i = 0, 1, 2 ..
  * MIT (c) Zahary Shinikchiev
@@ -17,7 +20,7 @@ import { readFileSync } from "node:fs";
 import { getHeapSpaceStatistics } from "node:v8";
 import { PerformanceObserver } from "node:perf_hooks";
 
-const base = process.argv[2], N = 200000, WINDOWS = 9;
+const base = process.argv[2], CALLS = 200000, ROUNDS = 9;
 const get = (f) => import(new URL(f, base).href), text = (f) => readFileSync(new URL(f, base), "utf8");
 const D = await get("decoder.mjs"), K = await get("kernels.mjs");
 const SPACES = new Set(["new_space", "old_space", "new_large_object_space", "large_object_space"]);
@@ -134,23 +137,20 @@ async function growth(loop, one, n) {
     collections += observer.takeRecords().length;
     return collections === 0 ? b - a : NaN;
 }
-async function perCall(loop, one) {
+async function rounds(loop, one) {
     const found = [];
-    for (let k = 0; k < 3; k++) loop(one, N);
-    for (let k = 0; k < WINDOWS; k++) {
-        const bytes = await growth(loop, one, N);
-        if (!Number.isNaN(bytes)) found.push(bytes);
+    for (let k = 0; k < 3; k++) loop(one, CALLS);
+    for (let k = 0; k < ROUNDS; k++) {
+        const empty = await growth(loop, one, 0), bytes = await growth(loop, one, CALLS);
+        if (!Number.isNaN(empty + bytes)) found.push([empty, bytes]);
     }
-    return { windows: found.length, bytes: (Math.min(...found) - idle) / N, found };
+    return found;
 }
-const empty = [];
-for (let k = 0; k < WINDOWS; k++) empty.push(await growth(() => {}, null, 0));
-const idle = Math.min(...empty.filter((x) => !Number.isNaN(x)));
 const lanes = {};
 for (const name of process.argv.length > 3 ? process.argv.slice(3) : Object.keys(LANES)) {
     if (!Object.hasOwn(LANES, name)) throw new Error("no lane " + name + "; there are " + Object.keys(LANES));
     const lane = await LANES[name]();
-    lanes[name] = { clean: await perCall(clean, lane.one), control: await perCall(dirty, lane.one), met: lane.met() };
+    lanes[name] = { clean: await rounds(clean, lane.one), control: await rounds(dirty, lane.one), met: lane.met() };
 }
-console.log(JSON.stringify({ idle, lanes }));
+console.log(JSON.stringify({ calls: CALLS, lanes }));
 process.exit(0);
