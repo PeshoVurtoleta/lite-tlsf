@@ -139,7 +139,8 @@ function readList(t, head) {
 test("F06 four free ranges in one list, the third one taken out: the links are right in both directions", () => {
     // Ranges of 64 units, one of them 65, between blocks of 1, and nothing behind them. 64 and 65 are in one list, so
     // alloc(65) has to take that one, wherever it stands.
-    for (const way of ["alloc", "free"]) for (let place = 0; place < 4; place++) {
+    for (const way of ["alloc", "allocAligned", "free"]) for (let place = 0; place < 4; place++) {
+        if (way === "allocAligned" && place > 0) continue; // it looks at the head of a list only
         const t = new RangeAllocator(261, 16), wide = 3 - place, ranges = [], walls = []; // the newest is at place 0
         for (let i = 0; i < 4; i++) { ranges.push(t.alloc(i === wide ? 65 : 64)); walls.push(t.alloc(1)); }
         const at = ranges.map((h) => t.offsetOf(h)), node = nodeOf(t, ranges[3]);
@@ -153,15 +154,29 @@ test("F06 four free ranges in one list, the third one taken out: the links are r
         must(node === t._heads[64], "F06", what + ": the newest range is not at the head");
         const list = [...at].reverse();
         seen("four in the list", list);
-        if (way === "alloc") {
-            const h = t.alloc(65);
-            must(h > 0 && t.offsetOf(h) === at[wide], "F06", what + ": alloc(65) returned " + h +
+        if (way !== "free") {
+            const h = way === "alloc" ? t.alloc(65) : t.allocAligned(65, 1);
+            must(h > 0 && t.offsetOf(h) === at[wide], "F06", what + ": the call returned " + h +
                 ", not the range of 65");
         }
         else t.free(walls[wide]); // joins the range with the wall and what is behind it
         // Two ranges joined over a wall make one of another size: then the neighbour leaves the list as well.
         const gone = way === "free" && wide < 3 ? [at[wide], at[wide + 1]] : [at[wide]];
         seen("after it", list.filter((x) => !gone.includes(x)));
+    }
+});
+
+test("F06 a rest that stays in the class of the whole range keeps its neighbour linked", () => {
+    // Three free ranges of 65 in one list. A block of 1 takes the head, and its rest of 64 goes back into the same
+    // list: the neighbour has to be linked back to the rest, and not to nothing.
+    for (const way of ["alloc(1)", "allocAligned(1, 1)"]) {
+        const t = new RangeAllocator(3 * 66, 8), hs = [];
+        for (let i = 0; i < 3; i++) { hs.push(t.alloc(65)); t.alloc(1); }
+        for (const h of hs) t.free(h);
+        const h = way === "alloc(1)" ? t.alloc(1) : t.allocAligned(1, 1);
+        must(h > 0 && t.freeBlocks === 3 && t.freeUnits === 194, "F06",
+            way + " gave " + h + ", " + t.freeBlocks + " ranges, " + t.freeUnits + " units");
+        walk(t, "F06");
     }
 });
 

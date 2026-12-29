@@ -92,7 +92,7 @@ function dice(seed) {
 }
 
 // --- S7: the address -----------------------------------------------------------------------------
-const VERSION = "1.0.0";
+const VERSION = "1.0.1";
 const HEAD = (scene) => "#scene=" + scene + "&v=" + VERSION;
 /** An address in the format of the plan, put together here and not by print(). */
 function someAddress(roll) {
@@ -117,10 +117,10 @@ const HEAP = HEAD("heap") + "&seed=5&acts=";
 /** [what is wrong, the address, the scene that must begin, what the note must say] */
 const BAD = [
     ["no list", "#hello", "heap", /not a list/], ["an empty name", "#=5", "heap", /not a list/],
-    ["no scene", "#v=1.0.0&seed=1&acts=", "heap", /scene is missing/],
+    ["no scene", "#v=1.0.1&seed=1&acts=", "heap", /scene is missing/],
     ["an unknown scene", HEAD("cave") + "&seed=1", "heap", /no scene of this page/],
     ["no version", "#scene=heap&seed=1&acts=", "heap", /v is missing/],
-    ["another version", "#scene=same&v=1.0.1&seed=1&slots=16&n=0", "same", /version 1\.0\.1 .* this is 1\.0\.0/],
+    ["another version", "#scene=same&v=1.0.0&seed=1&slots=16&n=0", "same", /version 1\.0\.0 .* this is 1\.0\.1/],
     ["a version that is no version", "#scene=heap&v=<b>&seed=1&acts=", "heap", /with another version/],
     ["no seed", HEAD("heap") + "&acts=r5", "heap", /seed is missing/],
     ["no acts", HEAD("heap") + "&seed=5", "heap", /acts is missing/],
@@ -927,7 +927,7 @@ async function onPage(d, name, width, hash, use, files = null) {
 }
 const PLAYING = "Playing. Press \"Pause\" to stop.", END = " This is the end of the run. Press \"Reset\" to begin "
     + "again.";
-const TODAY = "Which free range is taken, the places and the handle numbers are what version 1.0.0 does today, not a "
+const TODAY = "Which free range is taken, the places and the handle numbers are what version 1.0.1 does today, not a "
     + "promise.";
 
 /** Everything that scene 01 shows of one state. pool: ours, in that state; changed, mark: places, -1 = none. */
@@ -973,7 +973,7 @@ function checkHeapPage(d, width = 1100) {
         await p.visit(at0);
         is("#mark hidden in scene 01", $("mark").hidden, false);
         is("the mark", p.text("mark"), TODAY);
-        is("the foot", p.text("foot"), "This page runs version 1.0.0 of lite-tlsf in your browser. Every strip, list "
+        is("the foot", p.text("foot"), "This page runs version 1.0.1 of lite-tlsf in your browser. Every strip, list "
             + "and table of blocks is drawn from the allocator that it belongs to, as it is now. The line in \"How "
             + "full\" comes from the requests that were played.");
         is("the line about the address", p.text("address"), "The address of this page holds what was done in this "
@@ -1085,9 +1085,9 @@ function checkHeapPage(d, width = 1100) {
         await p.visit(HEAD("heap") + "&seed=1");
         is("the note for a missing value", p.text("note"), "The address was not used, because the value acts is "
             + "missing. This is the beginning of the scene.");
-        await p.visit("#scene=heap&v=1.0.1&seed=1&acts=");
-        is("the note for another version", p.text("note"), "The address was made with version 1.0.1 of the library, "
-            + "and this is 1.0.0, where the same actions can give another picture. So this is the beginning of the "
+        await p.visit("#scene=heap&v=1.0.0&seed=1&acts=");
+        is("the note for another version", p.text("note"), "The address was made with version 1.0.0 of the library, "
+            + "and this is 1.0.1, where the same actions can give another picture. So this is the beginning of the "
             + "scene.");
         // another colour scheme: one frame, and every colour is a new one
         x.shade = "Dark";

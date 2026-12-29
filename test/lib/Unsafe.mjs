@@ -94,7 +94,7 @@ export class RangeAllocator {
     }
 
     _give(n) {
-        if (this._tag[n] === -2147483648) { this._worn++; return; }
+        if (this._tag[n] === -1) { this._worn++; return; }
         if (this._fifo) {
             this._fnext[n] = 0;
             if (this._spareTail !== 0) this._fnext[this._spareTail] = n;
@@ -112,7 +112,7 @@ export class RangeAllocator {
     _kill(n) {
         const h = this._tag[n];
         if ((h >>> this._ib) !== this._maxGen) this._tag[n] = ~(h + this._mask + 1);
-        else this._tag[n] = this._retire ? -2147483648 : ~((this._mask + 1) | n);
+        else this._tag[n] = this._retire ? -1 : ~((this._mask + 1) | n);
     }
 
     // --- free lists --------------------------------------------------------------------------
@@ -184,7 +184,7 @@ export class RangeAllocator {
         let need = 0;
         if (gap !== 0) need++;
         if (rest !== 0) need++;
-        if (need === 0 && this._tag[f] === -2147483648) need = 1; // a retired node cannot carry a live block
+        if (need === 0 && this._tag[f] === -1) need = 1; // a retired node cannot carry a live block
         if (need > this._spares) return -2;
 
         this._remove(f, fs);

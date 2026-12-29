@@ -189,7 +189,7 @@ code and does nothing in sloppy code.
 | `NO_SPACE` | `-1` | No room |
 | `NO_BLOCKS` | `-2` | `maxBlocks` blocks are live |
 | `MAX_LENGTH` | `1073741823` | 2^30 - 1 units |
-| `VERSION` | `"1.0.0"` | Package version |
+| `VERSION` | `"1.0.1"` | Package version |
 
 Named exports only, no default export.
 
@@ -553,7 +553,7 @@ else may grow this memory.
 
 ## Testing
 
-**276 deterministic tests and 329 planted faults**, and a torture run for leaks and garbage collections.
+**285 deterministic tests and 350 planted faults**, and a torture run for leaks and garbage collections.
 
 ```bash
 npm test             # node:test suites
@@ -570,18 +570,19 @@ without worn-out entries and with no engine error in the middle of a call. It is
 The planted faults are broken copies of the class, of the tests' own checker and of the package files, each of which
 must be caught.
 
-**The time of an `alloc` plus a `free` does not grow noticeably with the number of live blocks.** With 32,768 blocks it
-took at most 2.3% longer than with 256 (the median of 15 processes), on GitHub's Linux machines with Node 24 and 26.8.2
-and on an Apple M4 Pro with Node 26.8.2. This holds for an `alloc` whose first search finds a range; one that misses may
-read its whole size class. The test touches the same amount of memory at every size, so it does not show cache effects.
+**The time of an `alloc` plus a `free` does not grow noticeably with the number of live blocks.** In version 1.0.0 it
+took at most 2.3% longer with 32,768 blocks than with 256 (the median of 15 processes), on GitHub's Linux machines with
+Node 24 and 26.8.2 and on an Apple M4 Pro with Node 26.8.2. This holds for an `alloc` whose first search finds a range;
+one that misses may read its whole size class. The test touches the same amount of memory at every size, so it does not
+show cache effects.
 
-**The protection against interrupted calls costs time.** On an Apple M4 Pro with Node 26.8.2, on 2026-12-27, one
-`alloc` plus one `free` took about 3% longer than in a plain build of the same allocator without that protection
-(median of 15 rounds, interval 2.0% to 3.4%). Node compiles those two builds differently, so this is not the cost of
-the protection itself. With a V8 setting that makes it compile both alike, it took about 7% longer, or 2.4 ns (median
-of 21 rounds, interval 6.2% to 10.4%); most processes were near either 6% or 11%. That is not Node's default setting,
-so the exact cost there is not known. Other machines were not tried. The setting and the runs are in
-[LEDGER.md](https://github.com/PeshoVurtoleta/lite-tlsf/blob/master/LEDGER.md), entries C35 and D27.
+**The protection against interrupted calls costs time.** On an Apple M4 Pro with Node 26.8.2, on 2026-12-29, one
+`alloc` plus one `free` took about 4% longer than in a plain build of the same allocator without that protection (mean
+of 21 rounds, interval 4.2% to 4.5%). That was with a V8 setting that makes Node compile both builds alike. With Node's
+default setting it compiles them differently, and the build with the protection even took 5% less time (interval 3.5%
+to 6.4%). That is not a gain from the protection, so its exact cost there is not known. Other machines were not tried.
+The setting and the runs are in [LEDGER.md](https://github.com/PeshoVurtoleta/lite-tlsf/blob/master/LEDGER.md), entry
+C38.
 
 ---
 

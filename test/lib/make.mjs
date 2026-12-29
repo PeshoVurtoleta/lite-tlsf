@@ -32,6 +32,16 @@ export function variantFile(edits, name) {
     return file;
 }
 
+/**
+ * The edit [from, to] for the one place in this method: _carve and _carveAligned share many lines. Its old text is the
+ * whole method. A place that is lost, or there twice, gives an old text that no build has, so it is red like any other.
+ */
+export function within(method, from, to) {
+    const source = readFileSync(SUBJECT, "utf8"), a = source.indexOf("\n    " + method + "(");
+    const text = a < 0 ? "" : source.slice(a, source.indexOf("\n    }\n", a)), k = text.split(from).length - 1;
+    return k === 1 ? [text, text.replace(from, () => to)] : ["(" + k + " times in " + method + ") " + from, to];
+}
+
 /** The module of such a variant: const { RangeAllocator } = await variant([["old text", "new text"]], "name"). */
 export async function variant(edits, name) {
     return import(pathToFileURL(variantFile(edits, name)).href);

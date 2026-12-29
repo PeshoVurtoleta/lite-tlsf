@@ -24,10 +24,12 @@ const TIERS = {
 };
 const CALLS = 150; // per shape: 3 values of maxBlocks x 50 stack phases
 const FREES = ["free-none", "free-next", "free-prev", "free-both"];
-const ALLOCS = ["alloc-tail", "alloc-exact", "alloc-split", "alloc-walk", "aligned-gap-rest", "aligned-gap-fit"];
+// alloc ends in _carve and allocAligned in _carveAligned, so each needs all its ways through
+const ALLOCS = ["alloc-tail", "alloc-exact", "alloc-split", "alloc-walk", "alloc-worn"];
+const ALIGNED = ["aligned-gap-rest", "aligned-gap-fit", "aligned-rest", "aligned-exact", "aligned-worn"];
 const GROWS = ["grow-last-free", "grow-last-live"];
 const READS = ["offsetOf", "sizeOf", "isLive"];
-const SHAPES = [...ALLOCS, ...FREES, ...GROWS, "reset", ...READS];
+const SHAPES = [...ALLOCS, ...ALIGNED, ...FREES, ...GROWS, "reset", ...READS];
 // Shapes that a tier cannot cut inside the method, and why. All of them are cut there in the four other tiers; row I02
 // covers them by bytecode, and I05 covers reset(). An overflow before the method starts is still asked for.
 const NOT_INSIDE = {
@@ -154,13 +156,14 @@ test("I01 after a call cut by a stack overflow no range in use is handed out", a
 });
 
 test("I04 a call that threw has changed nothing, reset() excepted", async (t) => {
-    await laneRow(t, "I04", ["unsafe", "threw-after-effect", "call-in-carve", "call-in-grow"]);
+    await laneRow(t, "I04", ["unsafe", "threw-after-effect", "call-in-carve", "call-in-carveAligned", "call-in-grow"]);
     await blindRow(t, "I04");
     await red(t, "I04", "unsafe", ["alloc-split changed", "free-both changed", "grow-last-live changed"], (f) =>
         !RULES.blind.includes(f.rule));
     await red(t, "I04", "threw-after-effect", FREES.map((n) => n + " changed"), (f) => FREES.includes(f.shape) &&
         f.rule === "changed");
-    for (const [build, own] of [["call-in-carve", ALLOCS], ["call-in-grow", GROWS]]) {
+    for (const [build, own] of [["call-in-carve", ALLOCS], ["call-in-carveAligned", ALIGNED],
+        ["call-in-grow", GROWS]]) {
         await red(t, "I04", build, own.map((n) => n + " changed"), (f) => own.includes(f.shape) &&
             !RULES.blind.includes(f.rule));
     }

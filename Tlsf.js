@@ -36,7 +36,7 @@ export const NO_SPACE = -1;
 export const NO_BLOCKS = -2;
 /** The largest length, size and alignment: 2^30 - 1. */
 export const MAX_LENGTH = 1073741823;
-export const VERSION = "1.0.0";
+export const VERSION = "1.0.1";
 
 const MAX_BLOCKS = 524287;
 // Handles stay below 2^HANDLE_BITS, so a small integer of 31 bits holds them.
@@ -204,7 +204,7 @@ export class RangeAllocator {
             if (size <= this._freeUnits) f = this._late(size);
             if (f === 0) return NO_SPACE;
         }
-        return this._carve(f, 0, size);
+        return this._carve(f, size);
     }
 
     /**
@@ -230,7 +230,7 @@ export class RangeAllocator {
         const over = this._off[f] % align;
         const gap = over === 0 ? 0 : align - over;
         if (this._size(f) - size < gap) return NO_SPACE;
-        return this._carve(f, gap, size);
+        return this._carveAligned(f, gap, size);
     }
 
     /**
@@ -364,8 +364,58 @@ export class RangeAllocator {
         return n;
     }
 
+    /** Cuts [size][rest] out of the free range f and returns the handle of the front part. alloc() skips no units. */
+    _carve(f, size) {
+        const off = this._off, prev = this._prev, next = this._next, fprev = this._fprev, fnext = this._fnext;
+        const tag = this._tag, heads = this._heads, sl = this._sl;
+        const start = off[f], left = prev[f], right = next[f];
+        const whole = off[right] - start;
+        const rest = whole - size;
+        let x = f, spare = this._spare; // x carries the live block, f keeps the rest
+        if (rest !== 0 || tag[f] === DEAD) { // a worn-out node cannot carry a live block
+            x = spare;
+            spare = fnext[x];
+        }
+        const handle = ~tag[x];
+        const fi = fprev[f] === 0 ? classOf(whole) : 0;
+        const ri = rest !== 0 ? classOf(rest) : 0;
+        const live = this._liveBlocks + 1;
+        const blocks = rest !== 0 ? this._freeBlocks : this._freeBlocks - 1;
+        const units = this._freeUnits - size;
+        const a = fnext[f], b = fprev[f];
+        let fl = this._fl;
+
+        // From here on nothing is called and nothing loops.
+        this._liveBlocks = live;
+        this._freeBlocks = blocks;
+        this._freeUnits = units;
+        this._spare = spare;
+        if (a !== 0) fprev[a] = b; // f leaves its list
+        if (b !== 0) fnext[b] = a;
+        else if ((heads[fi] = a) === 0 && (sl[fi >>> 5] &= ~(1 << fi)) === 0) fl &= ~(1 << (fi >>> 5));
+        off[x] = start;
+        prev[x] = left;
+        next[left] = x;
+        if (rest !== 0) {
+            off[f] = start + size;
+            prev[f] = x;
+            next[x] = f;
+            const h = fnext[f] = heads[ri];
+            fprev[f] = 0;
+            if (h !== 0) fprev[h] = f;
+            heads[ri] = f;
+            sl[ri >>> 5] |= 1 << ri;
+            fl |= 1 << (ri >>> 5);
+        } else {
+            next[x] = right;
+            prev[right] = x;
+        }
+        this._fl = fl;
+        return (tag[x] = handle);
+    }
+
     /** Cuts [gap][size][rest] out of the free range f and returns the handle of the middle part. */
-    _carve(f, gap, size) {
+    _carveAligned(f, gap, size) {
         const off = this._off, prev = this._prev, next = this._next, fprev = this._fprev, fnext = this._fnext;
         const tag = this._tag, heads = this._heads, sl = this._sl;
         const start = off[f];

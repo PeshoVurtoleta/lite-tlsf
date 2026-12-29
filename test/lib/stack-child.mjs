@@ -7,7 +7,7 @@
 // MIT (c) Zahary Shinikchiev <shinikchiev@yahoo.com>
 import { realpathSync } from "node:fs";
 import { pathToFileURL } from "node:url";
-import { rng } from "./walk.mjs";
+import { DEAD, rng } from "./walk.mjs";
 import { INTERNALS, OVERFLOW, afterCutReset, changedSince, follow, snapshot, stamp } from "./cut-model.mjs";
 
 const [build, tier, mode] = process.argv.slice(2);
@@ -44,15 +44,20 @@ const TORN = mode === "torn";
 const SIZES = TORN ? [20000] : [41, 63, 299]; // maxBlocks: one spare block, some, many
 const MAX_TORN = 8; // so many torn rounds are judged, more than a second each; the lane then ends
 const PHASES = 50, BLOCKS = 40, K = 5, B = 60, LONG = 4096, FULL = BLOCKS * B;
-// name, method, length, blocks freed before (in this order), the call, kind, wanted size, wanted alignment, odd sizes
+// name, method, length, blocks freed before (in this order), the call, kind, wanted size, wanted alignment, odd sizes,
+// and whether the node of the last freed block is worn out: then an exact fit has to take another one
 const SHAPES = [
     ["alloc-tail", "alloc", LONG, [], (t) => t.alloc(100), "new", 100, 1],
     ["alloc-exact", "alloc", LONG, [10, 20, 30], (t) => t.alloc(60), "new", 60, 1],
     ["alloc-split", "alloc", LONG, [10, 11, 20, 21, 30, 31], (t) => t.alloc(40), "new", 40, 1],
     // 120 and 121 share a class, 120 stands in front, no class above has a block: only the walk finds 121
     ["alloc-walk", "alloc", FULL + 121, [20, 10], (t) => t.alloc(121), "new", 121, 1, { 10: 120, 20: 121 }],
+    ["alloc-worn", "alloc", LONG, [20], (t) => t.alloc(60), "new", 60, 1, {}, true],
     ["aligned-gap-rest", "allocAligned", LONG, [], (t) => t.allocAligned(100, 256), "new", 100, 256],
     ["aligned-gap-fit", "allocAligned", FULL, [20], (t) => t.allocAligned(56, 7), "new", 56, 7],
+    ["aligned-rest", "allocAligned", LONG, [], (t) => t.allocAligned(100, 1), "new", 100, 1],
+    ["aligned-exact", "allocAligned", LONG, [10, 20, 30], (t) => t.allocAligned(60, 1), "new", 60, 1],
+    ["aligned-worn", "allocAligned", LONG, [20], (t) => t.allocAligned(60, 1), "new", 60, 1, {}, true],
     ["free-none", "free", LONG, [], (t, h) => t.free(h), "free"],
     ["free-next", "free", LONG, [K + 1], (t, h) => t.free(h), "free"],
     ["free-prev", "free", LONG, [K - 1], (t, h) => t.free(h), "free"],
@@ -80,6 +85,15 @@ if (tier === "warm") for (const maxBlocks of [2047, 700]) {
         }
     }
     for (let i = 0; i < 200; i++) t.reset();
+}
+
+/** Wears out the node of the free range that begins at p: a real one lasts for a million blocks or more. */
+function wearOut(t, p) {
+    let n = t._next[0];
+    while (t._off[n] !== p) n = t._next[n];
+    if (n === 0 || t._tag[n] >= 0) throw new Error("layout: no free range at " + p);
+    t._tag[n] = DEAD;
+    t._maxBlocks -= ++t._worn & 1;
 }
 
 /** Runs f with the stack moved by k numbers. In small steps: a small method leaves only a few places to hit. */
@@ -113,7 +127,7 @@ function torn(t, tgt, p, S) {
 }
 
 const shapes = {};
-for (const [name, method, LEN, freed, call, kind, want, wantAlign, odd = {}] of SHAPES) {
+for (const [name, method, LEN, freed, call, kind, want, wantAlign, odd = {}, worn = false] of SHAPES) {
     if (TORN && kind !== "reset") continue;
     const S = shapes[name] = { calls: 0, threw: 0, real: 0, cuts: 0, effect: 0, changed: 0, damaged: 0, how: {},
         lost: 0, lostNodes: 0, cutReset: 0, notRefused: 0, notRepaired: 0, badReturn: 0, inTier: 0, tornReads: {},
@@ -134,6 +148,8 @@ for (const [name, method, LEN, freed, call, kind, want, wantAlign, odd = {}] of 
         }
         const wantAt = held.get(hs[20]).p;
         for (const i of freed) { t.free(hs[i]); held.delete(hs[i]); }
+        if (worn) wearOut(t, wantAt);
+        const limit = worn ? maxBlocks - 1 : maxBlocks;
         if (name === "alloc-walk") { // proof that only the walk can find it
             const top = INTERNALS.freeLists(t).pop();
             if (!(top[0] < want && top.includes(want))) throw new Error("layout: alloc-walk needs no walk: " + top);
@@ -144,6 +160,7 @@ for (const [name, method, LEN, freed, call, kind, want, wantAlign, odd = {}] of 
             const z = new T(LEN, maxBlocks), zs = [];
             for (let i = 0; i < BLOCKS; i++) zs.push(z.alloc(odd[i] || B));
             for (const i of freed) z.free(zs[i]);
+            if (worn) wearOut(z, wantAt);
             call(z, zs[K]);
         });
         if (inTier(T.prototype[method])) S.inTier++;
@@ -222,7 +239,8 @@ for (const [name, method, LEN, freed, call, kind, want, wantAlign, odd = {}] of 
             if (kind === "new") held.set(ret, { p, n: want, a: wantAlign, id: stamp(u8, p, want) });
         }
         const first = [K - 1, K + 1, K - 2, K + 2, 9, 11, 12, 19, 21, 22, 29, 31, 39].map((i) => hs[i]);
-        const f = follow(t, u8, { len, maxBlocks, live: held, first, seed: 77 + phase * 131 + si, whole: !changed });
+        const f = follow(t, u8, { len, maxBlocks: limit, live: held, first, seed: 77 + phase * 131 + si,
+            whole: !changed });
         if (f.bad !== "") { S.damaged++; S.how[f.bad] = (S.how[f.bad] || 0) + 1; S.eg ||= f.eg; }
         else { if (f.lost !== 0) S.lost++; if (f.lostNodes !== 0) S.lostNodes++; }
     }

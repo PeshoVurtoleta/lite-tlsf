@@ -4,7 +4,7 @@
 > memory, any long array. TLSF (two-level segregated fit) with all tables outside; the class never reads or writes the
 > memory. Single-file ESM, zero runtime dependencies, Node 22 or newer.
 
-## API (1.0.0), named exports only
+## API (1.0.1), named exports only
 
 - `new RangeAllocator(length, maxBlocks)`: `length` 0 .. `MAX_LENGTH` units, `maxBlocks` 1 .. 524287, the most live
   blocks. The caller picks the unit (byte, float, vertex) and uses one unit per instance. `maxBlocks` never rises.
@@ -17,7 +17,7 @@
 - `grow(newLength)`: extends the range, moves nothing, no way back; RangeError below the present length
 - `reset()`: frees everything; every handle given out before is refused; the length stays
 - read-only numbers: `length`, `usedUnits`, `freeUnits`, `liveBlocks`, `freeBlocks`, `maxBlocks`
-- constants: `NO_SPACE` -1, `NO_BLOCKS` -2, `MAX_LENGTH` 1073741823, `VERSION` "1.0.0"
+- constants: `NO_SPACE` -1, `NO_BLOCKS` -2, `MAX_LENGTH` 1073741823, `VERSION` "1.0.1"
 
 ## Refusals (a refusal changes nothing)
 
@@ -71,7 +71,7 @@
 Zero heap allocation per call once optimized; unoptimized calls can create short-lived heap numbers. All tables are
 made in the constructor: 48 bytes for each block of `maxBlocks`, and 3,480 bytes.
 
-## Not in 1.0.0
+## Not in 1.0.1
 
 Moving blocks, `resize`, a growing block table, shrinking, saving, more than one thread, clearing, copying or
 uploading, a small number per block, adapters. No package of this suite uses it today.

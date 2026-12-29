@@ -6,7 +6,7 @@
  * The Book is the independent side. It sees the requests and the public answers, and works out the rest. It shares no
  * code with the decoder, the renderers or the allocator. It takes two things on trust:
  *   - the layout of a handle: its low bits are the number of its row, the rest is the number of the owner;
- *   - the order in which ../Tlsf.js 1.0.0 keeps its lists and its spare rows, written down again in put(), take(),
+ *   - the order in which ../Tlsf.js 1.0.1 keeps its lists and its spare rows, written down again in put(), take(),
  *     free() and grow() from the text of that file. recount() leans on it. The library does not promise this order.
  * MIT (c) Zahary Shinikchiev
  */

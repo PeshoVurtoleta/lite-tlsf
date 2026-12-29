@@ -6,7 +6,7 @@
 import { readFileSync } from "node:fs";
 import { SUBJECT, UNSAFE } from "./subject.mjs";
 import { must } from "./walk.mjs";
-import { variantFile } from "./make.mjs";
+import { variantFile, within } from "./make.mjs";
 import { limiter } from "./cut-model.mjs";
 import { dump, findingsOf, format, judge } from "../../scripts/leaf.mjs";
 
@@ -17,11 +17,10 @@ const LOCALS = Array.from({ length: 160 }, (_, i) => "v" + i);
 export const BULKY_CALL = "((a) => { let " + LOCALS.map((v, i) => v + " = a + " + i).join(", ") + "; return " +
     LOCALS.join(" + ") + "; })(1);";
 
-// Pieces of the build that the edits hang on. _release and _carve have the same first store; the lines behind it tell
-// one from the other.
+// Pieces of the build that the edits hang on. _release and the two carve methods have the same first store; the line
+// behind it tells _release from the others.
 const FIRST = "        this._liveBlocks = live;\n        this._freeBlocks = blocks;\n" +
     "        this._freeUnits = units;\n";
-const IN_CARVE = "        this._spare = spare;\n        const a = fnext[f]";
 const IN_RELEASE = "        this._worn = worn;\n";
 const ENDED = "        tag[x] = ended;\n";               // a later store of _release
 const FIND = "        const i = classOf(size);\n";         // the first line of _find
@@ -33,9 +32,10 @@ const LISTS = "    for (let i = 0; i < ROWS * 32; i++) heads[i] = 0;\n" + // two
     "    for (let i = 0; i < ROWS; i++) sl[i] = 0;\n";
 const after = (line, more) => [line, line + "        " + more + "\n"];
 const before = (line, more) => [line, "        " + more + "\n" + line];
-/** Behind the first store of _release, and of _carve. */
+/** Behind the first store of _release, of _carve and of _carveAligned. */
 const stored = (more) => [FIRST + IN_RELEASE, FIRST.replace("\n", "\n        " + more + "\n") + IN_RELEASE];
-const carved = (more) => [FIRST + IN_CARVE, FIRST.replace("\n", "\n        " + more + "\n") + IN_CARVE];
+const carved = (more) => within("_carve", FIRST, FIRST.replace("\n", "\n        " + more + "\n"));
+const carvedAligned = (more) => within("_carveAligned", FIRST, FIRST.replace("\n", "\n        " + more + "\n"));
 /** free() with other lines in its body; x is the node. */
 const free = (...lines) => [FREE, "    free(handle) {\n        const x = this._node(\"free\", handle);\n" +
     lines.map((l) => "        " + l + "\n").join("") + "    }\n"];
@@ -85,6 +85,16 @@ export const CODE = [
 
     { row: "I02", name: "helper-after-store", want: ["_release call-after-store"], says: "calls classOf",
         edits: [stored("classOf(live);")] },
+    { row: "I02", name: "helper-after-store-of-carve", want: ["_carve call-after-store"], says: "calls classOf",
+        edits: [carved("classOf(live);")] },
+    { row: "I02", name: "helper-after-store-of-carveAligned", want: ["_carveAligned call-after-store"],
+        says: "calls classOf", edits: [carvedAligned("classOf(live);")] },
+    // the last classOf before the stores, moved behind the first one
+    { row: "I02", name: "store-before-the-last-helper-of-carve", want: ["_carve call-after-store"],
+        says: "calls classOf", edits: [within("_carve", "        const ri = rest !== 0 ? classOf(rest) : 0;\n",
+            "        this._spare = spare;\n        const ri = rest !== 0 ? classOf(rest) : 0;\n")] },
+    { row: "I02", name: "loop-after-store-of-carve", want: ["_carve loop", "_carve loop-after-store"],
+        says: "JumpLoop at", edits: [carved("for (let i = 0; i < live; i++) tag[0] = 0;")] },
     { row: "I02", name: "loop-after-store", want: ["_release loop", "_release loop-after-store"],
         says: "JumpLoop at", edits: [stored("for (let i = 0; i < live; i++) tag[0] = 0;")] },
     { row: "I02", name: "store-in-callee", want: ["free call-after-store"], says: "after the store inside _release",
@@ -186,6 +196,8 @@ export const CODE = [
     // there, a name that the row of another function has, one that no row has, and a variable that only has the name.
     { row: "O04", name: "constant-after-a-store-of-carve", want: ["_carve hole-after-store"], says: " DEAD at",
         edits: [carved("if (live === DEAD) return 0;")] },
+    { row: "O04", name: "constant-after-a-store-of-carveAligned", want: ["_carveAligned hole-after-store"],
+        says: " DEAD at", edits: [carvedAligned("if (live === DEAD) return 0;")] },
     { row: "O04", name: "constant-of-another-row", want: ["_release hole-after-store"], says: " ROWS at",
         edits: [stored("if (live === -ROWS) return;")] },
     { row: "O04", name: "constant-that-no-row-names", want: ["_release hole-after-store"], says: " MAX_BLOCKS at",
@@ -195,7 +207,7 @@ export const CODE = [
         edits: [stored("switch (live) { case -1: let DEAD = 0; case -2: if (DEAD === 5) return; }")] },
 ];
 
-/** Faults for the stack-limit lane, one in each function that stores: _release, its caller free, _carve and grow. */
+/** Faults for the stack-limit lane, one in each function that stores: _release, its caller free, both carves, grow. */
 export const LANE = {
     // The overflow lands between two stores: the node counts as free, but it is still a block. Right after the very
     // first store the instance would only miscount, so I01 would be blind there; I04 sees that one.
@@ -204,6 +216,7 @@ export const LANE = {
     "threw-after-effect": { row: "I04", edits: [free("this._release(x);", BULKY_CALL)] },
     // right after the first store: a counter or the length is new, everything else is old
     "call-in-carve": { row: "I04", edits: [carved(BULKY_CALL)] },
+    "call-in-carveAligned": { row: "I04", edits: [carvedAligned(BULKY_CALL)] },
     "call-in-grow": { row: "I04", edits: [after("        this._length = end;\n", BULKY_CALL)] },
 };
 

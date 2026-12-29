@@ -29,7 +29,7 @@ export const TABLE = {
     HOT: ["classOf", "isWhole", "throwTorn", "shown", "throwArg", "throwHandle",
         "get length", "get usedUnits", "get freeUnits", "get liveBlocks", "get freeBlocks", "get maxBlocks",
         "alloc", "allocAligned", "free", "offsetOf", "sizeOf", "isLive", "grow",
-        "_refuse", "_node", "_size", "_find", "_top", "_carve", "_release"],
+        "_refuse", "_node", "_size", "_find", "_top", "_carve", "_carveAligned", "_release"],
     WALK: ["_late"],
     RESET: ["reset"],
     COLD: ["RangeAllocator", "rebuild", "(module)"], // (module) = the top level, which runs once, at import

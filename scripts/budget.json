@@ -1,8 +1,8 @@
 {
-  "source": "688cf094ae3a22adafac4a91ef27ada7fced9d4c125af66bb25c18f77fe0fddb",
+  "source": "680a3c0053ab98cc3785df20c79d481e55e3da5b89345d394f64f16f2bda4f43",
   "nodes": {
     "v26.8.2": {
-      "alloc": 152,
+      "alloc": 142,
       "allocAligned": 284,
       "free": 27,
       "offsetOf": 23,
@@ -14,7 +14,8 @@
       "_find": 193,
       "_top": 81,
       "_late": 73,
-      "_carve": 722,
+      "_carve": 524,
+      "_carveAligned": 722,
       "_release": 893,
       "classOf": 54,
       "isWhole": 35,
@@ -26,7 +27,7 @@
       "get maxBlocks": 5
     },
     "v22.23.4": {
-      "alloc": 148,
+      "alloc": 138,
       "allocAligned": 278,
       "free": 27,
       "offsetOf": 23,
@@ -38,7 +39,8 @@
       "_find": 189,
       "_top": 80,
       "_late": 70,
-      "_carve": 704,
+      "_carve": 513,
+      "_carveAligned": 704,
       "_release": 875,
       "classOf": 53,
       "isWhole": 32,
@@ -50,7 +52,7 @@
       "get maxBlocks": 5
     },
     "v24.22.1": {
-      "alloc": 148,
+      "alloc": 138,
       "allocAligned": 278,
       "free": 27,
       "offsetOf": 23,
@@ -62,7 +64,8 @@
       "_find": 189,
       "_top": 80,
       "_late": 70,
-      "_carve": 704,
+      "_carve": 513,
+      "_carveAligned": 704,
       "_release": 875,
       "classOf": 53,
       "isWhole": 32,

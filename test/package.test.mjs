@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { isAbsolute, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { must } from "./lib/walk.mjs";
-import { variantFile } from "./lib/make.mjs";
+import { variantFile, within } from "./lib/make.mjs";
 import { MODULE, SUBJECT, VERSION } from "./lib/subject.mjs";
 
 const at = (rel) => fileURLToPath(new URL(rel, import.meta.url));
@@ -219,10 +219,12 @@ test("O05 no hot function is longer in bytecode than recorded (a node version wi
         return;
     }
     checkBudget(SUBJECT);
-    const longer = variantFile([["const handle = ~tag[x];", "const handle = ~tag[x];\n" +
-        "        if (handle <= 0) throwTorn(\"alloc\");"]], "longer _carve");
-    refuses("O05", "one more statement in _carve", () => checkBudget(longer),
-        /^O05: the budget ended with 1, .*longer than recorded: _carve \d+, recorded \d+$/);
+    for (const way of ["_carve", "_carveAligned"]) {
+        const longer = variantFile([within(way, "const handle = ~tag[x];", "const handle = ~tag[x];\n" +
+            "        if (handle <= 0) throwTorn(\"alloc\");")], "longer " + way);
+        refuses("O05", "one more statement in " + way, () => checkBudget(longer),
+            new RegExp("^O05: the budget ended with 1, .*longer than recorded: " + way + " \\d+, recorded \\d+$"));
+    }
 });
 
 // ---------- X03 ----------

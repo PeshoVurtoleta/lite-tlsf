@@ -181,28 +181,29 @@ test("N04 grow works at maxBlocks live blocks, with the last block live and with
     }
 });
 
-test("N05 the free numbers stay true at the limit", () => {
-    const t = new RangeAllocator(100, 3);
-    const a = t.alloc(10), b = t.alloc(20), c = t.alloc(30);
+for (const way of ["alloc", "allocAligned"]) test("N05 the free numbers stay true at the limit, " + way, () => {
+    const t = new RangeAllocator(100, 3), take = (n) => (way === "alloc" ? t.alloc(n) : t.allocAligned(n, 1));
+    const a = take(10), b = take(20), c = take(30);
     must(a > 0 && b > 0 && c > 0, "N05", "three allocs gave " + show(a) + ", " + show(b) + ", " + show(c));
-    const numbers = (free, ranges, when) => {
+    const numbers = (free, ranges, at) => {
+        const when = way + ", " + at;
         must(t.freeUnits === free, "N05", when + ": freeUnits " + t.freeUnits + ", want " + free);
         must(t.usedUnits === 100 - free, "N05", when + ": usedUnits " + t.usedUnits + ", want " + (100 - free));
         must(t.freeBlocks === ranges, "N05", when + ": freeBlocks " + t.freeBlocks + ", want " + ranges);
     };
     numbers(40, 1, "at the limit");
-    const no = t.alloc(40);
-    must(no === NO_BLOCKS, "N05", "alloc(40) at the limit gave " + show(no) + ", want -2");
+    const no = take(40);
+    must(no === NO_BLOCKS, "N05", way + " of 40 units at the limit gave " + show(no) + ", want -2");
     numbers(40, 1, "after the refusal");
     t.free(b); // free ranges of 20 and of 40
     numbers(60, 2, "after one free");
-    const big = t.alloc(40);
-    must(big > 0, "N05", "alloc(40), all of the largest free range, gave " + show(big));
+    const big = take(40);
+    must(big > 0, "N05", way + " of 40 units, all of the largest free range, gave " + show(big));
     numbers(20, 1, "at the limit again");
     t.free(a); // 0 .. 30 is one range now
     numbers(30, 1, "after the second free");
-    const joined = t.alloc(30);
-    must(joined > 0, "N05", "alloc(30), all of the largest free range, gave " + show(joined));
+    const joined = take(30);
+    must(joined > 0, "N05", way + " of 30 units, all of the largest free range, gave " + show(joined));
     numbers(0, 0, "full");
 });
 

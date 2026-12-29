@@ -712,27 +712,30 @@ test('boundary B21 reset wears the entries of its live blocks, and the wear stay
 });
 
 test('boundary B22 unedited source, largest maxBlocks: one entry serves 1023 lives and is worn out', () => {
-  const p = new Pool(1, TOP_BLOCKS);
-  assert.equal(p.lives, 1023);
-  const entry = (h) => h & (2 ** 20 - 1);
-  const used = new Set();
-  // With one unit the free range stays on one entry until that entry is worn; then an exact fit takes a new one.
-  for (let n = 1; n <= 3; n++) {
-    let first = 0;
-    for (let life = 1; life <= 1023; life++) {
-      const h = p.alloc(1);
-      if (life === 1) first = h;
-      assert.equal(entry(h), entry(first), 'an exact fit keeps the entry of the free range');
-      assert.equal(h >>> 20, life);
-      p.free(h);
-      assert.equal(p.a.maxBlocks, TOP_BLOCKS - Math.ceil((life === 1023 ? n : n - 1) / 2));
+  for (const way of ['alloc', 'allocAligned']) {
+    const p = new Pool(1, TOP_BLOCKS);
+    const take = () => (way === 'alloc' ? p.alloc(1) : p.allocAligned(1, 1));
+    assert.equal(p.lives, 1023);
+    const entry = (h) => h & (2 ** 20 - 1);
+    const used = new Set();
+    // With one unit the free range stays on one entry until that entry is worn; then an exact fit takes a new one.
+    for (let n = 1; n <= 3; n++) {
+      let first = 0;
+      for (let life = 1; life <= 1023; life++) {
+        const h = take();
+        if (life === 1) first = h;
+        assert.equal(entry(h), entry(first), 'an exact fit keeps the entry of the free range');
+        assert.equal(h >>> 20, life);
+        p.free(h);
+        assert.equal(p.a.maxBlocks, TOP_BLOCKS - Math.ceil((life === 1023 ? n : n - 1) / 2));
+      }
+      assert.ok(!used.has(entry(first)), 'a worn entry is never handed out again');
+      used.add(entry(first));
     }
-    assert.ok(!used.has(entry(first)), 'a worn entry is never handed out again');
-    used.add(entry(first));
+    p.reset();
+    assert.equal(p.a.maxBlocks, TOP_BLOCKS - 2);
+    p.free(take());
   }
-  p.reset();
-  assert.equal(p.a.maxBlocks, TOP_BLOCKS - 2);
-  p.free(p.alloc(1));
 });
 
 test('boundary B23 a random run over 200 small instances, all methods against the model', async (t) => {

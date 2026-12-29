@@ -20,8 +20,8 @@ const at = (rel) => fileURLToPath(new URL(rel, import.meta.url));
 const RECORD = at("./budget.json"), TOOL = at("../node_modules/.bin/bytecode-budget"), NODE = process.version;
 // As V8 prints them.
 const HOT = ["alloc", "allocAligned", "free", "offsetOf", "sizeOf", "isLive", "grow", "_node", "_size", "_find", "_top",
-    "_late", "_carve", "_release", "classOf", "isWhole", "get length", "get usedUnits", "get freeUnits",
-    "get liveBlocks", "get freeBlocks", "get maxBlocks"];
+    "_late", "_carve", "_carveAligned", "_release", "classOf", "isWhole", "get length", "get usedUnits",
+    "get freeUnits", "get liveBlocks", "get freeBlocks", "get maxBlocks"];
 // Calls every function of HOT. V8 prints a function when it is first called, so one that is left out has no length,
 // and the tool then gives no verdict.
 const DRIVER = (url) => `import { RangeAllocator } from ${JSON.stringify(url)};

@@ -155,13 +155,13 @@ test("A01 every unit of every length 1 .. 130 can be allocated and freed", () =>
 test("A02 a block has exactly the size asked for", () => {
     for (const n of SIZES) {
         const length = n === MAX ? MAX : n + 1; // one unit over: the smallest rest there is
-        const t = new RangeAllocator(length, 4);
-        const h = t.alloc(n);
-        must(h > 0, "A02", "alloc(" + n + ") from " + length + " units returned " + h);
         const rest = length - n;
-        must(t.sizeOf(h) === n && t.freeUnits === rest && t.freeBlocks === rest, "A02",
-            "alloc(" + n + ") from " + length + " took " + t.sizeOf(h) + " units and left " + t.freeUnits + " in " +
-            t.freeBlocks + " free blocks");
+        for (const call of ["alloc(" + n + ")", "allocAligned(" + n + ", 1)"]) {
+            const t = new RangeAllocator(length, 4), h = call.startsWith("alloc(") ? t.alloc(n) : t.allocAligned(n, 1);
+            must(h > 0, "A02", call + " from " + length + " units returned " + h);
+            must(t.sizeOf(h) === n && t.freeUnits === rest && t.freeBlocks === rest, "A02", call + " from " + length +
+                " took " + t.sizeOf(h) + " units and left " + t.freeUnits + " in " + t.freeBlocks + " free blocks");
+        }
     }
 });
 
@@ -502,6 +502,8 @@ test("H01 a handle is a whole number 1 .. 2^30 - 1, unique among live blocks", (
             for (const h of handles) t.free(h);
         }
     }
+    const mixed = new RangeAllocator(5000, 32);
+    for (let i = 0; i < 32; i++) good(mixed.allocAligned(1 + i, 1 + i % 3), "of allocAligned, block " + i);
     // The largest table: 1023 lives per node, so the highest generation is reached on one node.
     const big = new RangeAllocator(100, 524287);
     for (let i = 0; i < 1100; i++) {
@@ -625,13 +627,15 @@ test("H09 isLive() is true for live handles, false for everything else, and neve
 test("H05 lives run out: (2 L - 1) x 7 handles, all different, then -2 for ever", async () => {
     // L = 2, 6 handle bits: ib = 3, so 7 lives per node. Three worn-out nodes bring maxBlocks to 0: 3 x 7 = 21.
     const Short = await hseShort(6, 2);
-    for (const size of [1, 8]) { // 8 is the whole length: an exact fit on the node that carries the range
+    // 8 is the whole length: an exact fit on the node that carries the range, in both methods that carve
+    for (const [size, name, take] of [[1, "alloc(1)", (t) => t.alloc(1)], [8, "alloc(8)", (t) => t.alloc(8)],
+        [8, "allocAligned(8, 1)", (t) => t.allocAligned(8, 1)]]) {
         const t = new Short(8, 2);
         const old = [];
         for (let k = 0; k < 200; k++) {
-            const h = t.alloc(size);
+            const h = take(t);
             if (h === -2) break;
-            must(h > 0, "H05", "alloc(" + size + ") returned " + h + " after " + old.length + " handles");
+            must(h > 0, "H05", name + " returned " + h + " after " + old.length + " handles");
             must(!old.includes(h), "H05", "handle " + h + " was given out twice");
             const { err } = outcome(() => t.free(h));
             must(err === null, "H05", "handle " + h + " was given out and then refused: " + err?.message);
@@ -639,7 +643,7 @@ test("H05 lives run out: (2 L - 1) x 7 handles, all different, then -2 for ever"
             for (const x of old) must(!t.isLive(x), "H05", "old handle " + x + " is accepted again");
             walk(t, "H05");
         }
-        must(old.length === 21, "H05", "alloc(" + size + ") gave " + old.length + " handles, want 21");
+        must(old.length === 21, "H05", name + " gave " + old.length + " handles, want 21");
         for (const x of old) hseRefused(t, x, "H05", "an ended handle of a worn-out pool");
         const before = snap(t);
         for (let k = 0; k < 20; k++) {
@@ -661,6 +665,21 @@ test("H05 lives run out: (2 L - 1) x 7 handles, all different, then -2 for ever"
         walk(t, "H05");
     }
     must(seen.size === 21, "H05", "pairs of alloc(1) and reset() gave " + seen.size + " handles, want 21");
+});
+
+test("H05 a worn-out node behind the head of its list carries no block after an exact fit", async () => {
+    const t = new (await hseShort(5, 4))(131, 4); // one life per node: every free wears one out
+    const a = t.alloc(65);
+    t.alloc(1);
+    const b = t.alloc(64);
+    t.alloc(1);
+    t.free(a);
+    t.free(b); // one list: the range of 64, behind it the one of 65 on its worn-out node
+    must(t.maxBlocks === 3 && t.freeBlocks === 2, "H05", "set-up: maxBlocks " + t.maxBlocks + ", " + t.freeBlocks +
+        " free ranges");
+    const h = t.alloc(65);
+    must(h > 0 && t.offsetOf(h) === 0 && t.sizeOf(h) === 65, "H05", "alloc(65) returned " + h);
+    walk(t, "H05");
 });
 
 test("H11 a freed handle is never live again, 40,000 pairs", () => {

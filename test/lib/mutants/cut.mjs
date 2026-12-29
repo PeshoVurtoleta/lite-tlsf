@@ -4,6 +4,7 @@
 // other built-in controls of these rows are in test/lib/code-controls.mjs.
 // MIT (c) Zahary Shinikchiev <shinikchiev@yahoo.com>
 import { BULKY_CALL } from "../code-controls.mjs";
+import { within } from "../make.mjs";
 
 const after = (line, more) => [line, line + more + "\n"];
 const OWN = "        const i = classOf(size);\n";
@@ -12,13 +13,13 @@ const free = (body) => [FREE, "    free(handle) {\n        const x = this._node(
     "    }\n"];
 const WALK = "        while (n !== 0 && this._size(n) < size) n = fnext[n];\n";
 const WORN = "        this._worn = 0;\n", GROWN = "        this._length = end;\n";
-// the first store of _release and of _carve is the same line; the lines behind it differ
+// the first store of _release and of both carve methods is the same line
 const HEAD = "        this._liveBlocks = live;\n", TAIL = "        this._freeBlocks = blocks;\n" +
     "        this._freeUnits = units;\n";
 const released = (more) => [HEAD + TAIL + "        this._worn = worn;\n",
     HEAD + more + "\n" + TAIL + "        this._worn = worn;\n"];
-const carved = (more) => [HEAD + TAIL + "        this._spare = spare;\n        const a = fnext[f]",
-    HEAD + more + "\n" + TAIL + "        this._spare = spare;\n        const a = fnext[f]"];
+const carved = (more) => within("_carve", HEAD, HEAD + more + "\n");
+const carvedAligned = (more) => within("_carveAligned", HEAD, HEAD + more + "\n");
 const MASK = "    const mask = (1 << p._ib) - 1;\n", MARK = "    if (p._mask === 0) throwTorn(op);\n";
 const COUNT = "    let worn = 0, spare = 0;\n";
 
@@ -83,10 +84,18 @@ export default [
     { row: "O04", name: "constant-read-after-the-first-store", // tag[nx] !== DEAD is allowed in _release, not here
         rx: /^O04: 1 findings.*_carve \[hole-after-store\] ThrowReferenceErrorIfHole DEAD/,
         edits: [carved("        if (live === DEAD) return 0;")] },
+    { row: "O04", name: "constant-read-after-the-first-store-aligned",
+        rx: /^O04: 1 findings.*_carveAligned \[hole-after-store\] ThrowReferenceErrorIfHole DEAD/,
+        edits: [carvedAligned("        if (live === DEAD) return 0;")] },
 
     { row: "I02", name: "helper-call-after-first-store",
         rx: /^I02: 1 findings.*_release \[call-after-store\] calls classOf/,
         edits: [released("        classOf(live);")] },
+    { row: "I02", name: "helper-call-after-first-store-of-alloc",
+        rx: /^I02: 1 findings.*_carve \[call-after-store\] calls classOf/, edits: [carved("        classOf(live);")] },
+    { row: "I02", name: "helper-call-after-first-store-of-allocAligned",
+        rx: /^I02: 1 findings.*_carveAligned \[call-after-store\] calls classOf/,
+        edits: [carvedAligned("        classOf(live);")] },
     { row: "I02", name: "loop-after-first-store", rx: /^I02: 1 findings.*grow \[loop-after-store\]/,
         edits: [after(GROWN, "        for (let i = 0; i < 2; i++) off[0] = end;")] },
     { row: "I02", name: "length-of-a-table-after-first-store", rx: /^I02: 1 findings.*grow \[length-after-store\]/,
@@ -101,11 +110,16 @@ export default [
     { row: "I01", name: "call-between-two-stores-of-free", rx: /^I01: cut calls, interp: .*free-both damaged/,
         edits: [after("        tag[x] = ended;\n", BULKY_CALL)] },
     { row: "I01", name: "call-between-two-stores-of-alloc", rx: /^I01: cut calls, interp: .*alloc-split damaged/,
+        edits: [after("            off[f] = start + size;\n", BULKY_CALL)] },
+    { row: "I01", name: "call-between-two-stores-of-allocAligned",
+        rx: /^I01: cut calls, interp: .*aligned-gap-rest damaged/,
         edits: [after("        off[x] = start + gap;\n", BULKY_CALL)] },
     { row: "I04", name: "call-after-first-store-of-free", rx: /^I04: cut calls, interp: free-none changed/,
         edits: [released(BULKY_CALL)] },
     { row: "I04", name: "call-after-first-store-of-alloc", rx: /^I04: cut calls, interp: alloc-tail changed/,
         edits: [carved(BULKY_CALL)] },
+    { row: "I04", name: "call-after-first-store-of-allocAligned",
+        rx: /^I04: cut calls, interp: aligned-gap-rest changed/, edits: [carvedAligned(BULKY_CALL)] },
     { row: "I04", name: "call-after-first-store-of-grow",
         rx: /^I04: cut calls, interp: grow-last-free changed, grow-last-live changed/,
         edits: [after(GROWN, BULKY_CALL)] },
@@ -113,8 +127,11 @@ export default [
         rx: /^I04: cut calls, interp: free-none changed, free-next changed, free-prev changed, free-both changed/,
         edits: [free("        this._release(x);\n" + BULKY_CALL + "\n")] },
     { row: "I04", name: "alloc-threw-after-effect", rx: /^I04: cut calls, interp: alloc-tail changed/,
-        edits: [["        return this._carve(f, 0, size);\n",
-            "        const h = this._carve(f, 0, size);\n" + BULKY_CALL + "\n        return h;\n"]] },
+        edits: [["        return this._carve(f, size);\n",
+            "        const h = this._carve(f, size);\n" + BULKY_CALL + "\n        return h;\n"]] },
+    { row: "I04", name: "allocAligned-threw-after-effect", rx: /^I04: cut calls, interp: aligned-gap-rest changed/,
+        edits: [["        return this._carveAligned(f, gap, size);\n",
+            "        const h = this._carveAligned(f, gap, size);\n" + BULKY_CALL + "\n        return h;\n"]] },
 
     { row: "I05", name: "usable-before-the-last-write",
         rx: /^I05: reset\(\) cut after the first handle ended left _mask \d+, want 0/,

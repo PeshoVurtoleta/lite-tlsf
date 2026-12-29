@@ -1,4 +1,4 @@
-// @zakkster/lite-tlsf 1.0.0 -- MIT (c) Zahary Shinikchiev
+// @zakkster/lite-tlsf 1.0.1 -- MIT (c) Zahary Shinikchiev
 // Hands out ranges of a length. Never reads or writes the memory that the length stands for.
 
 /**
@@ -18,7 +18,7 @@ export declare const NO_SPACE: -1;
 export declare const NO_BLOCKS: -2;
 /** The largest length, in units: 2^30 - 1. */
 export declare const MAX_LENGTH: 1073741823;
-export declare const VERSION: "1.0.0";
+export declare const VERSION: "1.0.1";
 
 /**
  * Sizes, offsets and lengths are whole numbers of a unit that you choose (a byte, a float, a vertex).

@@ -1,13 +1,20 @@
 // Mutants of the build for the rows of test/fuzz.test.mjs. An entry is described in ../mutants.mjs.
 // MIT (c) Zahary Shinikchiev <shinikchiev@yahoo.com>
+import { within } from "../make.mjs";
+
 const LATE = ["            if (size <= this._freeUnits) f = this._late(size);\n", ""];
 const LIMIT_ALLOC = 'if (this._liveBlocks >= this._maxBlocks) return this._refuse("alloc");';
 const GROW_TEST = "if (this._mask === 0 || !isWhole(newLength, length, MAX_LENGTH)) ";
 const NODE = "if (this._tag[n] === handle) return n;";
 /** The new head is not linked back from the old one, but only if the list held three or more. */
-const f13 = (x) => [["if (h !== 0) fprev[h] = " + x + ";",
-    "if (h !== 0 && (fnext[h] === 0 || fnext[fnext[h]] === 0)) fprev[h] = " + x + ";"]];
-const F_LEAVES = "// f leaves its list\n        if (a !== 0) fprev[a] = b;\n        if (b !== 0) fnext[b] = a;";
+const f13 = (x, way) => {
+    const from = "if (h !== 0) fprev[h] = " + x + ";";
+    const to = "if (h !== 0 && (fnext[h] === 0 || fnext[fnext[h]] === 0)) fprev[h] = " + x + ";";
+    return [way === undefined ? [from, to] : within(way, from, to)];
+};
+/** One more edit in a method that within() has changed already. */
+const also = ([text, now], from, to) => now.split(from).length === 2 ? [text, now.replace(from, () => to)] :
+    ["not once: " + from, to];
 const NX_LEAVES = "const a = fnext[nx], b = fprev[nx];\n            if (a !== 0) fprev[a] = b;";
 
 const E = {
@@ -17,8 +24,11 @@ const E = {
     "class-one-off": [["if (size < 32) return size;", "if (size < 32) return size > 1 ? size - 1 : 1;"]],
     "no-next-merge": [["nfree = tag[nx] < 0;", "nfree = false;"]],
     "sentinel-looks-free": [["const pfree = tag[pv] < 0,", "const pfree = tag[pv] <= 0,"]],
-    "split-back-link-lost": [["        prev[right] = x;\n", "        if (rest === 0) prev[right] = x;\n"]],
-    "back-link-lost": [["        prev[right] = x;\n", "        if (rest !== 0) prev[right] = x;\n"]],
+    "split-back-link-lost": [["            prev[f] = x;\n", ""]],
+    "split-back-link-lost-aligned": [within("_carveAligned", "        prev[right] = x;\n",
+        "        if (rest === 0) prev[right] = x;\n")],
+    "back-link-lost-aligned": [within("_carveAligned", "        prev[right] = x;\n",
+        "        if (rest !== 0) prev[right] = x;\n")],
     "own-class-not-walked": [LATE],
     "align-as-power-of-two": [["const over = this._off[f] % align;", "const over = this._off[f] & (align - 1);"]],
     "gap-ignored": [["off[x] = start + gap;", "off[x] = start;"]],
@@ -47,15 +57,23 @@ const E = {
     "f10-free-loses-a-node": [["if (pfree && tag[nx] !== DEAD) {", "if (false) {"]],
     "f13-in-free": f13("m"),
     "f13-in-grow": f13("n"),
-    "f13-behind-the-block": f13("f"),
+    "f13-behind-the-block": f13("f", "_carve"),
+    "f13-behind-the-aligned-block": f13("f", "_carveAligned"),
     "f13-in-the-gap": f13("g"),
     "late-looks-at-two-only": [["while (n !== 0 && this._size(n) < size) n = fnext[n];",
         "if (n !== 0 && this._size(n) < size) n = 0;"]],
-    "rest-fprev-not-cleared": [["            fprev[f] = 0;\n", ""]],
+    "rest-fprev-not-cleared": [within("_carve", "            fprev[f] = 0;\n", "")],
     "highest-row-first": [["Math.clz32(rows & -rows)", "Math.clz32(rows)"]],
     "highest-list-first": [["Math.clz32(bits & -bits)", "Math.clz32(bits)"]],
-    "taken-back-link-lost": [[F_LEAVES, F_LEAVES.replace("if (a !== 0) fprev[a] = b;", "")]],
-    "taken-link-lost": [[F_LEAVES, F_LEAVES.replace("fnext[b] = a;", "void a;")]],
+    "taken-back-link-lost": [within("_carve", "if (a !== 0) fprev[a] = b;", "")],
+    "taken-back-link-lost-aligned": [within("_carveAligned", "if (a !== 0) fprev[a] = b;", "")],
+    "rest-old-head-link-lost": [within("_carve", "if (h !== 0) fprev[h] = f;",
+        "if (h !== 0 && h !== a) fprev[h] = f;")],
+    "rest-old-head-link-lost-aligned": [within("_carveAligned", "if (h !== 0) fprev[h] = f;",
+        "if (h !== 0 && h !== a) fprev[h] = f;")],
+    "taken-back-link-too-late": [also(within("_carve", "if (a !== 0) fprev[a] = b;", ""),
+        "        this._fl = fl;\n", "        if (a !== 0) fprev[a] = b;\n        this._fl = fl;\n")],
+    "taken-link-lost": [within("_carve", "fnext[b] = a;", "void a;")],
     "merged-back-link-lost": [[NX_LEAVES, NX_LEAVES.replace("if (a !== 0) fprev[a] = b;", "")]],
 };
 const all = (row, names, rx) => names.map((name) => ({ row, name, edits: E[name], rx }));
@@ -69,7 +87,8 @@ export default [
     one("F01", "rest-fprev-not-cleared", /^F01: .*walk: free list back link wrong/),
     ...all("F02", ["no-next-merge", "head-not-checked"], /^F02: TLSF_SEED=\d+, step \d+: /),
     ...all("F03", ["class-one-off", "head-not-checked", "higher-rows-forgotten", "no-next-merge",
-        "sentinel-looks-free", "back-link-lost"], /^F03: TLSF_SEED=\d+, case seed .* round \d+: /),
+        "sentinel-looks-free", "back-link-lost-aligned", "split-back-link-lost-aligned"],
+        /^F03: TLSF_SEED=\d+, case seed .* round \d+: /),
     one("F03", "align-as-power-of-two", /^F03: .*allocAligned\(.*\) gave offset \d+$/),
     one("F03", "gap-ignored", /^F03: .*(gave offset|gave \d+ units|walk: )/),
     one("F03", "rounds-up-to-8", /^F03: .*alloc\(\d+\)( gave \d+ units|: -1 with a free range of )/),
@@ -86,12 +105,20 @@ export default [
     one("F04", "grow-refusal-changes-length", /^F04: .*a refused grow changed _length/),
     one("F06", "f13-in-free", /^F06: place \d taken by \w+, four in the list: read backwards/),
     one("F06", "taken-back-link-lost", /^F06: place \d taken by alloc, after it: read backwards/),
+    // allocAligned takes only the head of a list, so nothing in front of it can lose its link
+    one("F06", "taken-back-link-lost-aligned", /^F06: place 0 taken by allocAligned, after it: read backwards/),
+    ...all("F06", ["rest-old-head-link-lost", "rest-old-head-link-lost-aligned", "taken-back-link-too-late"],
+        /^F06: walk: free list back link wrong/),
     one("F06", "taken-link-lost", /^F06: place \d taken by alloc, after it: the list is/),
     one("F06", "merged-back-link-lost", /^F06: place \d taken by free, after it: read backwards/),
     ...all("F07", ["highest-row-first", "highest-list-first"], /^F07: TLSF_SEED=\d+, case \d+, step \d+, alloc/),
     ...all("X01", ["f06-grow-lists-only-the-new-part", "f08-exact-aligned-fit-refused", "f10-free-loses-a-node",
-        "f13-in-free", "f13-in-grow", "f13-behind-the-block", "limit-one-too-many"],
+        "f13-in-free", "f13-in-grow", "f13-behind-the-aligned-block", "limit-one-too-many"],
         /^X01: after new RangeAllocator\(\d, \d\).*: /),
+    // the fourth range of a list as the rest behind a block of alloc needs 9 units: alloc(2) out of 3, beside three
+    // free single units (alloc(1) would take one of those)
+    one("X01", "f13-behind-the-block", /^X01: after new RangeAllocator\(\d, \d\).*: /,
+        { cmd: ["scripts/closure.mjs", "9"] }),
     // the fourth range of a list as the gap of an aligned block needs 8 units: only the longer search sees it
     one("X01", "f13-in-the-gap", /^X01: after new RangeAllocator\(\d, \d\).*: /, { cmd: ["scripts/closure.mjs", "8"] }),
 ];

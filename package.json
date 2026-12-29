@@ -1,6 +1,6 @@
 {
   "name": "@zakkster/lite-tlsf",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Zero-dependency range allocator (TLSF, metadata outside): hands out ranges of a length in your own units and never touches the memory. For GPU buffers and WebAssembly regions.",
   "author": "Zahary Shinikchiev <shinikchiev@yahoo.com>",
   "license": "MIT",

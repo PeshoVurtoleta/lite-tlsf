@@ -383,14 +383,18 @@ until the end: engine 63 and 3,843, proposed form 3,845 and 3,905; with four `al
 bits"). **Reopen** after 1.0.0; the order is not promised anywhere, so it is no change of the surface. Look at
 `rebuild` too, which sorts the list again.
 
-**A23. A shorter `_carve` for `alloc`, without the gap (PARKED until after 1.0.0, RULED with D27).** The maintainer's
-own research proposed it. As a prototype it takes 369 machine instructions instead of 503, 41 conditional branches
-instead of 70, 524 bytes of bytecode instead of 722 (so it still is not inlined at V8's limit of 460), and writes and
-reads the stack as often as before. `_release`, the other half of the pair, is unchanged. Handing the list index from
-`_find` to `_carve` (497 bytes, 371 instructions) added nothing visible. Lockstep with the engine: 2.2 million calls
-and 20,350 late finds per prototype, no difference. **Not done:** any timing, the interruption lanes, the test suite.
-**Reopen with** a registered timing against the engine AND against a plain build with the same split. **Law** 4, 10.
-**Evidence:** `.handoff/research/tlsf/cheaper-f/NOTES.md`.
+**A23. A shorter `_carve` for `alloc`, without the gap (LANDED in 1.0.1, RULED with D28).** The maintainer's own
+research proposed it. As a prototype it takes 369 machine instructions instead of 503, 41 conditional branches instead
+of 70, 524 bytes of bytecode instead of 722 (so it still is not inlined at V8's limit of 460). It uses the stack more
+often: 29 stores and 17 loads instead of 20 and 14 (corrected 2026-12-28; this entry said "as often as before").
+`_release`, the other half of the pair, is unchanged. Handing the list index from `_find` to `_carve` (497 bytes, 371
+instructions) added nothing visible. Lockstep with the engine: 2.2 million calls and 20,350 late finds per prototype,
+no difference. **Not done:** any timing, the interruption lanes, the test suite. **Reopen with** a registered timing
+against the engine AND against a plain build with the same split. **Law** 4, 10. **Evidence:**
+`.handoff/research/tlsf/cheaper-f/NOTES.md`. **Done since (2026-12-29, session carve2):** all three. `alloc` has its
+own `_carve(f, size)`; the old body is now `_carveAligned(f, gap, size)`, for `allocAligned` only. Lockstep: 7,201,197
+calls, no difference; 0 instances damaged in 1,200 timeouts per tier. Times: C38. **Evidence:**
+`.handoff/carve2/HANDBACK.md`.
 
 ---
 
@@ -901,6 +905,35 @@ traces, and K2 does not fire: PlayCanvas is clearly better on none of the 9. The
 prove nothing about the second level of lists (rule V2), because HalfFit is not clearly worse there. **Law** 10.
 **Evidence:** `.handoff/m/HANDBACK.md`.
 
+**C38. The shorter `alloc` path takes 21% less time, and what the protection costs now (2026-12-29, session carve2).**
+Registered run on an Apple M4 Pro, Node 26.8.2: 21 rounds, 2,709 processes, builds in shuffled order. New / old for one
+`alloc` plus one `free`: 0.789 (0.787 .. 0.792) as shipped, 0.767 (0.765 .. 0.769) at random places in memory; with 64
+live blocks 0.899, with half of the calls aligned 0.963. A byte copy of the old engine: 1.000 (0.997 .. 1.003). Each
+against its own plain twin, at `--max-inlined-bytecode-size=220`, where all four builds keep the same two calls (at
+C35's 330 the new twin's `_carve`, 242 bytes, is built in): old 1.062 (1.059 .. 1.066), new 1.044 (1.042 .. 1.045). At
+the default setting new / twin is 0.951 (0.936 .. 0.965), because V8 compiles the twin differently (C35); that says
+nothing about the protection, not even the sign. **A flaw of the run:** another session reports about 800 short node
+starts during it. The harness looked once per round and saw none. The slowest new process (586 us) is still below the
+fastest old one (709 us). **Law** 10, 12. **Evidence:** `.handoff/carve2/time/logs/verdict.txt`, raw data beside it.
+
+**C39. A comparison is only "harder" if both builds can stand in the same place (2026-12-29, session carve2).** Two
+builds can lie at different places in every process, only because their code has another length; a byte copy as A/A
+control does not show it. The first timing rule took the old engine's fastest OBSERVED place for its fastest possible
+one, and said REAL in 20 of 20 made-up runs without a gain. Its own self-test agreed, because the made-up data gave
+both builds the same places. **Instead:** junk code of random length in front of the measured code, places compared
+like with like, no answer without common places. **Rule:** make up the case that the real data show. Two smaller traps:
+V8 logs nothing when optimized code is only thrown away, so ask for the state at the end; and a dry run without a clock
+found that the harness read the place in 0 of 80 processes. **Law** 10. An addition to C36, whose cause stays unknown.
+**Evidence:** `.handoff/carve2/review/REPORT.md`, `.handoff/carve2/PLAN-timing.md`.
+
+**C40. Splitting a method splits its tests (2026-12-29, session carve2).** Rows that saw the shared `_carve` through
+one caller went blind for the other method, in both directions. One planted fault in the new `_carve` (the link back
+set after the rest is listed) passed every test file that was run. **Gate:** F06, for both methods. **Rule:** for each
+fault that the old suite caught, plant it in each half and see that a row still catches it. The same review found an
+older gap: when the check for a worn-out range behind the list head is missing, no package test that was run saw it, in
+1.0.0 neither. The code was right; H05 covers it since 1.0.1. **Law** 10. **Evidence:**
+`.handoff/carve2/review/REPORT.md`, findings 3 and 6.
+
 ---
 
 ## D. Process and doc-truth lessons
@@ -1173,6 +1206,15 @@ then their own research, which the main session checked (A23). To "Should I go a
 shorter path afterwards, or test it first?" they answered "Yes, release first". **Binds:** the README names both runs
 and says that the exact cost at the default setting is not known; no text may call the 15% on the traces a speed-up.
 **Law** 4, 10. **Evidence:** `.handoff/m/HANDBACK.md`, `ab/out/verdict.jsonl`, `ab/out/verdict330.jsonl`.
+
+**D28. RULED 2026-12-29: the shorter `alloc` path lands as 1.0.1 (A23, C38).** The maintainer on 2026-12-27: "The
+shorter alloc path - definitely yes"; the plan was to land it only if a registered timing shows a gain. After the
+review of the first timing rule (C39): "Pad the builds". Told of the 800 short node starts, by which a strict reading
+of the plan would say INCONCLUSIVE, and asked whether REAL stands: "Stands", so no second run. On the test for a
+worn-out range behind the list head (C40) and a branch of `_carveAligned` that `allocAligned` seems never to use: "Add
+the rest, leave for now the unused branch". **Binds:** the README's paragraph on the cost names the run of 2026-12-29
+and no longer the two of D27; its sentence on 32,768 blocks says that it was measured with 1.0.0 until the hosted run
+of 1.0.1 has passed. **Law** 4, 10. **Evidence:** `.handoff/carve2/HANDBACK.md`.
 
 ---
 

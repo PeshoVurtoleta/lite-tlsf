@@ -6,7 +6,7 @@ const ranges: RangeAllocator = new RangeAllocator(0, 1024);
 const minusOne: -1 = NO_SPACE;
 const minusTwo: -2 = NO_BLOCKS;
 const most: 1073741823 = MAX_LENGTH;
-const version: "1.0.0" = VERSION;
+const version: "1.0.1" = VERSION;
 
 const a: number = ranges.alloc(100);
 if (a === NO_SPACE) ranges.grow(ranges.length + 100);

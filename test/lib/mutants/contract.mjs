@@ -1,5 +1,7 @@
 // Mutants of the build for the rows C, A, H, S, E of test/contract.test.mjs. An entry is described in ../mutants.mjs.
 // MIT (c) Zahary Shinikchiev <shinikchiev@yahoo.com>
+import { within } from "../make.mjs";
+
 const m = (row, name, rx, ...edits) => ({ row, name, edits, rx });
 const say = (row, part) => new RegExp("^" + row + ": " + part);
 
@@ -9,8 +11,8 @@ const RESET = "reset() { rebuild(this); }";
 const ALLOC = "    alloc(size) {\n";
 const ALLOC_TEST = "if (!isWhole(size, 1, MAX_LENGTH)) throwArg(this, \"alloc\", \"size\", size);";
 const LIMIT_ALLOC = "if (this._liveBlocks >= this._maxBlocks) return this._refuse(\"alloc\");";
-const ALLOC_NONE = "            if (f === 0) return NO_SPACE;\n        }\n        return this._carve(f, 0, size);";
-const CARVE_ALL = "return this._carve(f, 0, size);";
+const ALLOC_NONE = "            if (f === 0) return NO_SPACE;\n        }\n        return this._carve(f, size);";
+const CARVE_ALL = "return this._carve(f, size);";
 const LATE = "            if (size <= this._freeUnits) f = this._late(size);\n";
 const WALK = "        while (n !== 0 && this._size(n) < size) n = fnext[n];\n        return n;";
 /** The walk of the own class with another loop header, and more code behind the loop. */
@@ -56,8 +58,10 @@ export default [
     m("A01", "last-unit-lost", /^A01: \d+ units took \d+ blocks/, [ALLOC,
         ALLOC + "        if (this._freeUnits === 1 && this._length > 1) return NO_SPACE;\n"]),
     m("A02", "rounds-up-to-8", /^A02: alloc\(1\) from 2 took 2 units and left 0 /, [CARVE_ALL,
-        "return this._carve(f, 0, Math.min((size + 7) & ~7, this._size(f)));"]),
+        "return this._carve(f, Math.min((size + 7) & ~7, this._size(f)));"]),
     m("A02", "keeps-one-unit-rest", /^A02: alloc\(1\) from 2 took 2 units and left 1 /,
+        ["const rest = whole - size;", "const rest = whole - size > 1 ? whole - size : 0;"]),
+    m("A02", "keeps-one-unit-rest-aligned", /^A02: allocAligned\(1, 1\) from 2 took 2 units and left 1 /,
         ["const rest = whole - gap - size;", "const rest = whole - gap - size > 1 ? whole - gap - size : 0;"]),
     m("A03", "top-row-classes-merged", /^A03: walk: a block of \d+ units is in the list of class/,
         ["return ((f - 4) << 5) | ((size >>> (f - 5)) ^ 32);", "const k = (size >>> (f - 5)) ^ 32;\n" +
@@ -100,7 +104,7 @@ export default [
     m("A09", "room-reported-as-nodes", /^A09: .* returned -2, want -1/, [ALLOC_NONE,
         ALLOC_NONE.replace("NO_SPACE", "NO_BLOCKS")]),
     m("A12", "place-by-chance", /^A12: seed \d+: the same calls gave another place/, [CARVE_ALL,
-        "return this._carve(f, Math.random() < 0.5 ? this._size(f) - size : 0, size);"]),
+        "return this._carveAligned(f, Math.random() < 0.5 ? this._size(f) - size : 0, size);"]),
     m("A20", "or0-before-alloc-test", /^A20: alloc\(4294967312\) returned/, [ALLOC, ALLOC + "        size |= 0;\n"]),
     m("A20", "or0-before-length-test", /^A20: new\(NaN, 8\) returned/, [CTOR, CTOR + "        length |= 0;\n"]),
     m("A20", "or0-before-maxblocks-test", /^A20: new\(64, 4294967312\) returned/,
@@ -110,8 +114,9 @@ export default [
     m("A20", "or0-before-grow-test", /^A20: grow\(4294967312\) at length 8 returned/,
         ["    grow(newLength) {\n", "    grow(newLength) {\n        newLength |= 0;\n"]),
 
-    m("H01", "handle-above-30-bits", say("H01", "handle \\d+ .*want a whole number"),
-        ["const handle = ~tag[x];", "const handle = x === 3 ? ~tag[x] + 1073741824 : ~tag[x];"]),
+    ...["_carve", "_carveAligned"].map((way) => m("H01", "handle-above-30-bits-in" + way, say("H01",
+        "handle \\d+ " + (way === "_carve" ? "with" : "of allocAligned") + ".*want a whole number"),
+    within(way, "const handle = ~tag[x];", "const handle = x === 3 ? ~tag[x] + 1073741824 : ~tag[x];"))),
     m("H02", "freed-still-valid", say("H02", ".*with a freed handle"),
         [HIT, "if (this._tag[n] === handle || this._tag[n] === ~(handle + this._mask + 1)) return n;"]),
     m("H02", "free-returns-the-node", say("H02", "free returned"),
@@ -140,7 +145,13 @@ export default [
         [LAST, LAST.replace("- this._mask", "- 2 * this._mask - 1")]),
     m("H05", "never-retires", say("H05", ".*(given out twice|never|accepted again)"), WRAPS),
     m("H05", "worn-node-carries-a-block", say("H05", "alloc\\(8\\) returned 0"),
+        ["if (rest !== 0 || tag[f] === DEAD) {", "if (rest !== 0) {"]),
+    m("H05", "worn-node-carries-an-aligned-block", say("H05", "allocAligned\\(8, 1\\) returned 0"),
         ["if (gap !== 0 || rest !== 0 || tag[f] === DEAD) {", "if (gap !== 0 || rest !== 0) {"]),
+    // alloc alone can take a range behind the head of a list; allocAligned takes only the head
+    m("H05", "worn-node-behind-the-head-carries-a-block", say("H05", "alloc\\(65\\) returned 0"),
+        within("_carve", "if (rest !== 0 || tag[f] === DEAD) {",
+            "if (rest !== 0 || tag[f] === DEAD && fprev[f] === 0) {")),
     m("H05", "reset-retires-one-early", /^H05: pairs of alloc\(1\) and reset\(\) gave 18/,
         [RESET_END, RESET_END.replace("- mask", "- 2 * mask - 1")]),
     m("H05", "reset-retires-one-late", /^H05: pairs of alloc\(1\) and reset\(\) gave 24/,
@@ -187,8 +198,10 @@ export default [
         ["\", got \" + shown(v)", "\"\""]),
     m("E05", "wrong-limit-of-maxBlocks", say("E05", "constructor with bad maxBlocks .* names the limit 524288"),
         ["? MAX_BLOCKS : MAX_LENGTH;", "? MAX_BLOCKS + 1 : MAX_LENGTH;"]),
-    m("E06", "carve-writes-table-first", say("E06", "alloc.*changed _tag"),
-        [FIRST_STORES + "        this._spare", "        tag[x] = handle;\n" + FIRST_STORES + "        this._spare"]),
+    m("E06", "carve-writes-table-first", say("E06", "alloc with.*changed _tag"),
+        within("_carve", FIRST_STORES, "        tag[x] = handle;\n" + FIRST_STORES)),
+    m("E06", "carveAligned-writes-table-first", say("E06", "allocAligned with.*changed _tag"),
+        within("_carveAligned", FIRST_STORES, "        tag[x] = handle;\n" + FIRST_STORES)),
     m("E06", "release-writes-table-first", say("E06", "free.*changed _tag"),
         [FIRST_STORES + "        this._worn", "        tag[x] = ended;\n" + FIRST_STORES + "        this._worn"]),
     m("E06", "grow-writes-table-first", say("E06", "grow.*changed _off"),

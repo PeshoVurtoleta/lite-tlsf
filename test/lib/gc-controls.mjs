@@ -12,11 +12,11 @@ const SINK = "this.sink = { a: 1 };";
 const when = (cond) => "        if (" + cond + ") " + SINK + "\n";
 const before = (from, cond) => [from, when(cond) + from];
 const inside = (head) => [head, head + " " + SINK];
-const CARVE = "        const handle = ~tag[x];\n";
+const CARVE = "        const blocks = rest !== 0 ? this._freeBlocks : this._freeBlocks - 1;\n"; // in _carve only
 const REFUSED = "            if (f === 0) return NO_SPACE;\n        }\n"; // alloc and allocAligned have it both
-const NO_SPACE = REFUSED + "        return this._carve(f, 0, size);\n";
+const NO_SPACE = REFUSED + "        return this._carve(f, size);\n";
 const FULL = REFUSED + "        const over = this._off[f] % align;\n";
-const ALIGNED = "        return this._carve(f, gap, size);\n";
+const ALIGNED = "        return this._carveAligned(f, gap, size);\n";
 const TOP = "            f = this._top();\n";
 const WIDE = "size > this._length - (align - 1)";
 const FREE = "        const ti = classOf(off[right] - start);\n";
@@ -30,9 +30,9 @@ const walkHit = (op) => before(LATE, "n !== 0 && this._size(n) " + op + " size")
 const full = (method) => ["return this._refuse(\"" + method + "\");", "{ " + SINK + " return this._refuse(\"" +
     method + "\"); }"];
 export const CONTROLS = [
-    { name: "gc-alloc", exit: "alloc:split", edit: before(CARVE, "gap === 0 && rest !== 0"),
+    { name: "gc-alloc", exit: "alloc:split", edit: before(CARVE, "rest !== 0"),
         lanes: ["alloc-split", "sublist-31", "sublist-31-row", "big-length", "mix"] },
-    { name: "gc-alloc-exact", exit: "alloc:exact", edit: before(CARVE, "gap === 0 && rest === 0"),
+    { name: "gc-alloc-exact", exit: "alloc:exact", edit: before(CARVE, "rest === 0"),
         lanes: ["alloc-exact"] },
     { name: "gc-no-room", exit: "alloc:no-space", edit: before(NO_SPACE, "f === 0 && size > this._freeUnits"),
         lanes: ["alloc-no-space"] },
@@ -46,7 +46,7 @@ export const CONTROLS = [
     { name: "gc-walk-middle", exit: "alloc:walk-middle", lanes: ["alloc-walk-middle"],
         edit: before(CARVE, "fprev[f] !== 0 && fnext[f] !== 0") },
     { name: "gc-worn-range", exit: "alloc:worn-range", lanes: ["alloc-worn-range"],
-        edit: before(CARVE, "gap === 0 && rest === 0 && tag[f] === DEAD") },
+        edit: before(CARVE, "rest === 0 && tag[f] === DEAD") },
     { name: "gc-free-alone", exit: "free:none", edit: before(FREE, "!pfree && !nfree"),
         lanes: ["alloc-exact"] },
     { name: "gc-free-merges-prev", exit: "free:prev", edit: before(FREE, "pfree && !nfree"),
@@ -74,6 +74,8 @@ export const CONTROLS = [
         edit: before("        if (newLength === length) return;\n", "newLength === length") },
     { name: "gc-aligned-exact", exit: "aligned:exact", edit: before(ALIGNED, "gap === 0 && size === this._size(f)"),
         lanes: ["aligned-exact"] },
+    { name: "gc-aligned-worn-range", exit: "aligned:worn-range", lanes: ["aligned-worn-range"],
+        edit: before(ALIGNED, "gap === 0 && size === this._size(f) && this._tag[f] === DEAD") },
     { name: "gc-aligned-gap-0", exit: "aligned:no-gap", edit: before(ALIGNED, "gap === 0 && size < this._size(f)"),
         lanes: ["aligned-no-gap"] },
     { name: "gc-aligned-gap-rest", exit: "aligned:gap-rest", lanes: ["aligned-gap-rest"],

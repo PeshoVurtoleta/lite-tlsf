@@ -11,7 +11,7 @@
 export const EXITS = [
     "alloc:exact", "alloc:split", "alloc:walk", "alloc:walk-split", "alloc:walk-deep", "alloc:no-space",
     "alloc:no-class", "alloc:walk-miss", "alloc:walk-one", "alloc:walk-middle", "alloc:worn-range", "alloc:no-blocks",
-    "aligned:exact", "aligned:no-gap", "aligned:gap-rest", "aligned:gap-no-rest", "aligned:top",
+    "aligned:exact", "aligned:worn-range", "aligned:no-gap", "aligned:gap-rest", "aligned:gap-no-rest", "aligned:top",
     "aligned:too-wide", "aligned:no-space", "aligned:full", "aligned:no-blocks",
     "free:none", "free:prev", "free:next", "free:both", "free:both-linked", "free:last-handle", "free:next-worn",
     "grow:last-free", "grow:last-head", "grow:last-behind", "grow:last-live", "grow:same",
@@ -706,6 +706,19 @@ function mix(M) {
     }, () => (Math.min(...seen) > 0 ? "" : "an outcome never happened: " + seen.join(",")));
 }
 
+/** The same through allocAligned, which has a carve method of its own. */
+function alignedWornRange(M) {
+    return wornLane(M, (t) => {
+        const h = aged(t, t.alloc(48));
+        t.free(h);
+        const worn = t.maxBlocks === 3 && t.freeBlocks === 1;
+        const g = t.allocAligned(48, 1);
+        const taken = g > 0 && t.freeBlocks === 0 && (g & t._mask) !== (h & t._mask);
+        t.free(g);
+        return worn && taken && t.freeUnits === 48;
+    });
+}
+
 /** row = the test row that reads the lane on Node; on d8 all of them belong to one row. */
 export const LANES = [
     { row: "Z01", name: "alloc-exact", exits: ["alloc:exact", "free:none"], make: allocExact },
@@ -750,6 +763,8 @@ export const LANES = [
     { row: "Z09", name: "read-is-live-other", exits: ["read:isLive-negative", "read:isLive-no-number"],
         make: readIsLiveOther },
     { row: "Z10", name: "alloc-worn-range", exits: ["alloc:worn-range", "free:last-handle"], make: allocWornRange },
+    { row: "Z10", name: "aligned-worn-range", exits: ["aligned:worn-range", "free:last-handle"],
+        make: alignedWornRange },
     { row: "Z10", name: "free-last-handle", exits: ["free:last-handle", "free:next-worn"], make: freeLastHandle },
     { row: "Z10", name: "free-last-handle-side", exits: ["free:last-handle"], make: freeLastHandleSide },
     { row: "Z10", name: "reset-live", exits: ["reset:live"], make: resetLive },

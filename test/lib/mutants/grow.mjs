@@ -24,7 +24,7 @@ export default [
     m("A07", "align-as-power-of-two", /^A07: allocAligned\(33, \d+\)/,
         [GAP, "const gap = ((this._off[f] + align - 1) & -align) - this._off[f];"]),
     m("A07", "gap-given-to-block", /^A07: allocAligned\(33, \d+\)/,
-        ["return this._carve(f, gap, size);", "return this._carve(f, 0, gap + size);"]),
+        ["return this._carveAligned(f, gap, size);", "return this._carveAligned(f, 0, gap + size);"]),
     m("A08", "no-gap-of-0", /^A08: the only free block/, [GAP, "const gap = align - over;"]),
     m("A08", "aligned-no-fallback", /^A08: the only free block/, NO_TOP),
     m("A11", "aligned-size-wraps", /^A11: .*not refused/,
