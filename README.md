@@ -66,6 +66,7 @@ Node 22 or newer. One file, no dependencies.
   - [A region of a WebAssembly memory](#a-region-of-a-webassembly-memory)
 - [Zero-GC design notes](#zero-gc-design-notes)
 - [Design decisions worth knowing](#design-decisions-worth-knowing)
+- [Benchmarks](#benchmarks)
 - [Testing](#testing)
 - [What this is not](#what-this-is-not)
 - [Ecosystem](#ecosystem)
@@ -548,6 +549,25 @@ else may grow this memory.
   first block.
 - **No `resize` and no moving in this version.** Nobody has asked for them yet. Both can come later without breaking
   you.
+
+---
+
+## Benchmarks
+
+The [benchmark](https://github.com/PeshoVurtoleta/lite-tlsf/blob/master/benchmark/METHODOLOGY.md) runs this allocator
+beside PlayCanvas' block allocator, `@thi.ng/malloc`, `memory-allocator` and `@humanwhocodes/memory`. They were built
+for different jobs. A row shows how each one behaves on one load, not which one is better.
+
+- **[How full the range gets.](https://github.com/PeshoVurtoleta/lite-tlsf/blob/master/benchmark/results/COUNTS.md)**
+  Level with a true best fit on 9 of the 10 loads that count, behind it on the tenth. With aligned requests it trails on
+  two.
+- **[Work per call.](https://github.com/PeshoVurtoleta/lite-tlsf/blob/master/benchmark/results/WORK.md)** A `free`, or
+  an `alloc` whose first search finds a range, looks at 43 table entries at most, and at no more with 65,536 live blocks
+  than with 256. An `alloc` whose first search misses is the weak side: it may read its whole size class.
+- **[Time.](https://github.com/PeshoVurtoleta/lite-tlsf/blob/master/benchmark/results/TIMING.md)** One run on an Apple
+  M4 Pro with Node 26.8.2, on 2026-12-31: a measurement, not a law. In one of two replays there is no clear difference
+  from a PlayCanvas allocator that has its records ready. When the newest block is freed first, a plain first fit is 1.3
+  to 3.4 times as fast, from 256 live blocks on. So this README does not claim to be faster than other range allocators.
 
 ---
 
