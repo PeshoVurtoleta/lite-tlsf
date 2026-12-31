@@ -255,6 +255,19 @@ jobs:
 Draft 4 stays in the repository as research (Q-U1). The other draft files are deleted or folded into P2 output. None of them
 ships. `@zakkster/lite-utils` is a devDependency at an exact version; `dependencies` stays empty.
 
+### 7.1 After 1.0.1 (ruled 2026-12-31)
+
+| Item | State |
+|---|---|
+| The six fields of a block side by side in one table, 24 bytes per entry | NEXT, as a patch version. The API and the memory for the tables stay as they are |
+| The same with 32 bytes per entry | OPTION, not planned. A third more memory for the block table |
+
+Both were built outside the engine and timed once: Apple M4 Pro, Node 26.8.2, 2026-12-31, 15 rounds, quiet host. Time of an
+`alloc` plus a `free` against 1.0.1 (median, 24 / 32 bytes): 0.821 / 0.809 with 65,536 live blocks in shuffled order,
+0.830 / 0.797 with 16,384, 0.954 / 0.925 with 1,000; the newest block freed first, 0.934 / 0.887 with 65,536 and
+0.912 / 0.887 with 1,000. REPORTED: one machine, one version of Node. Reopen the option if table memory does not matter to
+a user and the last few percent do.
+
 ## 8. Reading-list findings (2026-11-10) -- input for P0
 
 Source: `../LiteUtils/.handoff/research/reading-2026-11-10/D-method-alloc.md` (lane D, Part 1 M5 and
