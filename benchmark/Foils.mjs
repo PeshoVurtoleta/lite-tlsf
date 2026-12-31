@@ -299,6 +299,124 @@ export const firstFit = {
     create(length, unitBytes, maxLive) { return new FirstFitInstance(length, unitBytes, maxLive); },
 };
 
+// --- bestFit -------------------------------------------------------------------------------------
+/**
+ * A true best fit: free ranges sorted by address, alloc takes the smallest one that is large enough, of equally small
+ * ones the lowest. The block gets the low end, the rest stays free; free joins with the free neighbour on either side.
+ * The IDEA is that of gfx-rs/range-alloc. This is not its code and does not speak for it: written from a description
+ * of the behaviour. A foil, no recommended allocator: alloc looks at the free ranges one by one until one fits exactly
+ * or all were seen, and free shifts the list.
+ * Two free ranges never touch (free and grow join them), so a live block lies between any two: never more than
+ * live + 1. That holds after grow too, and alloc never adds a range, because the block takes the low end of one. So
+ * maxLive + 1 entries are enough.
+ * Handles with a generation, as in firstFit. steps = free ranges looked at by all calls of alloc so far.
+ */
+class BestFitInstance extends RangeBase {
+    constructor(length, unitBytes, maxLive) {
+        super(length, unitBytes);
+        const slots = maxLive + 1; // slot 0 is no block, it ends the list of spare slots
+        this.bits = 32 - Math.clz32(slots - 1);
+        this.mask = (1 << this.bits) - 1;
+        this.steps = 0;
+        this.freeOff = new Int32Array(maxLive + 1); // the free ranges, lowest first
+        this.freeLen = new Int32Array(maxLive + 1);
+        this.off = new Int32Array(slots);
+        this.len = new Int32Array(slots);
+        this.next = new Int32Array(slots); // list of spare slots
+        this.tag = new Int32Array(slots); // live: the handle; spare: minus the next handle; slot 0: 0
+        for (let i = 1; i < slots; i++) {
+            this.tag[i] = -((1 << this.bits) | i);
+            this.next[i] = i + 1 < slots ? i + 1 : 0;
+        }
+        this.spare = slots > 1 ? 1 : 0;
+        this.freeLen[0] = length;
+        this.ranges = 1; // entries of freeOff and freeLen
+    }
+    alloc(n) {
+        let best = -1, bestLen = 0, seen = 0;
+        while (seen < this.ranges && bestLen !== n) { // nothing beats an exact fit
+            const len = this.freeLen[seen];
+            if (len >= n && (best < 0 || len < bestLen)) { best = seen; bestLen = len; }
+            seen++;
+        }
+        this.steps += seen;
+        if (best < 0) return REFUSED;
+        const s = this.spare;
+        if (s === 0) throw new Error(NO_NODES);
+        this.spare = this.next[s];
+        this.off[s] = this.freeOff[best];
+        this.len[s] = n;
+        if (bestLen === n) {
+            this.remove(best);
+        } else {
+            this.freeOff[best] += n;
+            this.freeLen[best] -= n;
+        }
+        return (this.tag[s] = -this.tag[s]);
+    }
+    remove(i) {
+        this.freeOff.copyWithin(i, i + 1, this.ranges);
+        this.freeLen.copyWithin(i, i + 1, this.ranges);
+        this.ranges--;
+    }
+    insert(i, off, len) {
+        this.freeOff.copyWithin(i + 1, i, this.ranges);
+        this.freeLen.copyWithin(i + 1, i, this.ranges);
+        this.freeOff[i] = off;
+        this.freeLen[i] = len;
+        this.ranges++;
+    }
+    slot(op, h) {
+        const s = typeof h === "number" && h > 0 ? h & this.mask : 0;
+        if (s === 0 || this.tag[s] !== h) throw new AdapterError(op + ": not a live handle: " + String(h));
+        return s;
+    }
+    free(h) {
+        const s = this.slot("free", h);
+        const renewed = h + this.mask + 1;
+        this.tag[s] = -(renewed > 0x3FFFFFFF ? (this.mask + 1) | s : renewed);
+        this.next[s] = this.spare;
+        this.spare = s;
+        const off = this.off[s], len = this.len[s];
+        let i = 0, end = this.ranges; // i becomes the first free range above the block
+        while (i < end) {
+            const mid = (i + end) >>> 1;
+            if (this.freeOff[mid] < off) i = mid + 1; else end = mid;
+        }
+        const below = i > 0 && this.freeOff[i - 1] + this.freeLen[i - 1] === off;
+        const above = i < this.ranges && this.freeOff[i] === off + len;
+        if (below) {
+            this.freeLen[i - 1] += len;
+            if (above) {
+                this.freeLen[i - 1] += this.freeLen[i];
+                this.remove(i);
+            }
+        } else if (above) {
+            this.freeOff[i] = off;
+            this.freeLen[i] += len;
+        } else {
+            this.insert(i, off, len);
+        }
+    }
+    at(h) { return this.off[this.slot("offset", h)]; }
+    size(h) { return this.len[this.slot("size", h)]; }
+    grow(length) {
+        const more = length - this.length, last = this.ranges - 1;
+        if (more > 0) {
+            const touches = last >= 0 && this.freeOff[last] + this.freeLen[last] === this.length;
+            if (touches) this.freeLen[last] += more; else this.insert(this.ranges, this.length, more);
+        }
+        super.grow(length);
+    }
+    typedBytes() { return 2 * this.freeOff.byteLength + 4 * this.off.byteLength; }
+}
+export const bestFit = {
+    name: "bestFit", group: "R", label: "best fit over all free ranges, sorted by address, split and join (foil)",
+    version: "own", moves: null, mergesClaim: true,
+    notApplicable: { compact: "the foil shows a search; moves are not part of it", resize: NO_RESIZE },
+    create(length, unitBytes, maxLive) { return new BestFitInstance(length, unitBytes, maxLive); },
+};
+
 // --- floors --------------------------------------------------------------------------------------
 /** A bump pointer whose free does nothing: the cost nobody can beat. Handle = offset. No space ever comes back. */
 class BumpFloorInstance extends RangeBase {

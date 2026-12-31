@@ -567,9 +567,9 @@ function featureTable() {
         + "can report one, not that it notices every one: Misuse.mjs shows what a wrong free does. Qualify.mjs calls "
         + "every method that is there, checks that a missing one has its reason, and measures the merging. "
         + "Misuse.mjs drives the four rival packages, the pool and halfFit only. draft4 is in neither script. "
-        + "firstFit, pool and halfFit in group B are the modules of group R in units of 8 B; their yes and no is taken "
-        + "from there.", "", "\"Says when a free is wrong\" was put to the test only for the modules in Misuse.mjs; "
-        + "for the others it is the adapter's own word.", ""];
+        + "firstFit, bestFit, pool and halfFit in group B are the modules of group R in units of 8 B; their yes and no "
+        + "is taken from there.", "", "\"Says when a free is wrong\" was put to the test only for the modules in "
+        + "Misuse.mjs; for the others it is the adapter's own word.", ""];
     for (const group of ["R", "B"]) {
         const seen = new Map();
         const all = [...Object.values(FILL_TABLES).flatMap((t) => t.contestants), ...GROWERS.map((g) => g.adapter)];
@@ -602,6 +602,9 @@ export function report(file, sha) {
             + "space back and exists for timing; bump covers its fill. `new Uint8Array(n)` has no range to fill.",
         "- draft4 is a frozen draft, a reference for counts, not the published module. That one is pool.",
         "- whole and bump are models of two projects, written from reading, not their code.",
+        "- bestFit is our foil. The idea is that of gfx-rs/range-alloc; it is not its code and does not speak for it. "
+            + "It is no recommended allocator: its alloc looks at every free range, unless one fits exactly before "
+            + "that.",
         "- No trace is a recording of a real program; see the label of each row.",
         ...(head.only === null ? [] : ["- PART OF A RUN: --only=" + head.only]), "",
         "Node " + head.node + ", " + head.platform + ". "

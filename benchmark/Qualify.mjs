@@ -13,7 +13,7 @@ import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { ADAPTERS } from "./Adapters.mjs";
-import { FOILS, firstFit, noop } from "./Foils.mjs";
+import { FOILS, bestFit, firstFit, noop } from "./Foils.mjs";
 import { halfFit } from "./HalfFit.mjs";
 import { REFUSED, checkSize, qualify } from "./Oracle.mjs";
 import { pool } from "./Pool.mjs";
@@ -31,14 +31,14 @@ const FACT_BLOCKS = 8;
 const OPTIONAL = ["allocAligned", "size", "grow", "compact", "resize"];
 
 const CONFIGS = [];
-for (const adapter of [...ADAPTERS, ...FOILS, pool, halfFit]) {
+for (const adapter of [...ADAPTERS, ...FOILS, bestFit, pool, halfFit]) {
     if (adapter.group === "R") CONFIGS.push({ id: adapter.name, adapter, align: null });
     else for (const align of [8, 16]) CONFIGS.push({ id: adapter.name + "@" + align, adapter, align });
 }
 const CONTROL_ID = "firstFit-steps";
 const isOurs = (a) => a.version === "own" || a.ours === true;
 /** Their search promises to find a fit whenever there is one. */
-const EXACT = [firstFit, pool, halfFit];
+const EXACT = [firstFit, bestFit, pool, halfFit];
 
 // --- child ---------------------------------------------------------------------------------------
 /** firstOffset and charged(n) against what a fresh instance does: 8 equal blocks must lie charged(n) apart. */

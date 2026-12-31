@@ -1,11 +1,11 @@
 # Qualification: seeds 1..40, 4000 steps, length 4096, at most 256 live. A safety load, not a fill measurement.
 Oracle.mjs sha256 5065222dccd5ad6af13583e55f56d1df47cb5ad8b7c9c93e865ed798b802efd1
 Adapters.mjs sha256 06ec04f2fb9be25201ef5f24da2cfef4418fcfe59f09671c0ca5667ec9bc2f3e
-Foils.mjs sha256 95e7a138c1349efba0f72b765efce8da11f41b0288b9119389942f43dd0862e5
+Foils.mjs sha256 1b3e72f73236dcf9ac0157385d788053513115828f3024b82ef573da8f5d912a
 Pool.mjs sha256 2726e3f2d87597a75e918573d0f5efdbb204a7b617287172a381616dbc369f67
 HalfFit.mjs sha256 d69b87680b42a571e1103081153897adb687b03c647c6e8d397d12a1cc1d6a91
 ../Tlsf.js sha256 680a3c0053ab98cc3785df20c79d481e55e3da5b89345d394f64f16f2bda4f43
-Qualify.mjs sha256 6f22a979bb3caaa2730baabe83bf10de3492087953029f5f862fd160c94f8f4d
+Qualify.mjs sha256 0035cb16edbe472794bae7a0959f5d11f61e92b5792a2fee99829345dc16fc6a
 
 ## Group R, 4 bytes per unit, 30% of the requests aligned to one of 1, 3, 5, 6, 7, 12 units
 | Contestant | Overlap | Range | Alignment | Payload | Size | Moves | Growth | Free | Space comes back | as claimed | False refusals | without aligned requests |
@@ -16,6 +16,7 @@ Qualify.mjs sha256 6f22a979bb3caaa2730baabe83bf10de3492087953029f5f862fd160c94f8
 | bump | pass | pass | pass | pass | pass | pass | pass | pass | NO (0/40) | yes | 104543 of 105573 | 103187 of 104282 |
 | firstFit | pass | pass | pass | pass | pass | n/a | pass | pass | yes (40/40) | yes | 79 of 6092 | 0 of 6150 |
 | bumpFloor | NOT COVERED | NOT COVERED | NOT COVERED | NOT COVERED | n/a | n/a | NOT COVERED | n/a | NO (0/40) | yes | 151113 of 151530 | 150759 of 151182 |
+| bestFit | pass | pass | pass | pass | pass | n/a | pass | pass | yes (40/40) | yes | 110 of 6314 | 0 of 6066 |
 | pool | pass | pass | pass | pass | pass | n/a | pass | pass | yes (40/40) | yes | 13 of 6271 | 0 of 6046 |
 | halfFit | pass | pass | pass | pass | pass | n/a | pass | pass | yes (40/40) | yes | 66 of 6287 | 0 of 6128 |
 
@@ -27,6 +28,7 @@ Exact searches once more, 65536 units, 1 byte per unit, no aligned requests
 | Contestant | verdict | space comes back | false refusals |
 | --- | --- | --- | --- |
 | firstFit | pass | 40/40 | 0 of 5589 |
+| bestFit | pass | 40/40 | 0 of 5565 |
 | pool | pass | 40/40 | 0 of 5615 |
 | halfFit | pass | 40/40 | 0 of 5568 |
 
@@ -39,6 +41,7 @@ Coverage, summed over the seeds
 | bump | 30878 | 30878 | 105573 | 23329 | 6802 | 120 | 4559 | 989 | 33728 | 147 | - |
 | firstFit | 84390 | 84390 | 6092 | 77910 | 19630 | 120 | 8774 | 0 | 0 | 171 | - |
 | bumpFloor | 7814 | 7814 | 151530 | 0 | 1094 | 120 | 1413 | 0 | 0 | 136 | - |
+| bestFit | 83846 | 83846 | 6314 | 77312 | 19453 | 120 | 10388 | 0 | 0 | 155 | - |
 | pool | 83701 | 83701 | 6271 | 77070 | 19425 | 120 | 11063 | 0 | 0 | 179 | - |
 | halfFit | 83872 | 83872 | 6287 | 77203 | 19429 | 120 | 9864 | 0 | 0 | 153 | - |
 
@@ -51,6 +54,7 @@ Formulas on fresh instances, 72 sizes (1 .. 64, 100 .. 65537), 8 blocks each
 | bump | 0 | yes | yes | 1, 64, 1000 |
 | firstFit | 0 | yes | yes | 1, 64, 1000 |
 | bumpFloor | 0 | yes | yes | 1, 64, 1000 |
+| bestFit | 0 | yes | yes | 1, 64, 1000 |
 | pool | 0 | yes | yes | 1, 64, 1000 |
 | halfFit | 0 | yes | yes | 1, 64, 1000 |
 
@@ -71,6 +75,8 @@ n/a, with the reason
 - bumpFloor, resize: not modelled
 - bumpFloor, free: the module never says that a free failed
 - bumpFloor, NOT COVERED: no finding, but no unit was ever handed out twice, and the oracle asks for that; its free does nothing, so it never can be
+- bestFit, compact: the foil shows a search; moves are not part of it
+- bestFit, resize: not modelled
 - pool, compact: version 1.0.1 has no call that moves live blocks
 - pool, resize: version 1.0.1 has no call that changes the size of a block
 - halfFit, compact: version 1.0.1 has no call that moves live blocks
@@ -166,5 +172,5 @@ rises at every step: yes
 - memory-allocator 0.2.0 = lock, contestant
 - playcanvas 2.25.0 = lock, contestant
 
-sha256 of all result integers: 272442d2502e7c572bc8bc27927e5eadbe949035d37b2a375110251b47014d76
+sha256 of all result integers: 902f63746b24bc9d84f7efaaddd4544c05487fb6524dabc4ff8c180f6ce9b3e4
 problems: none

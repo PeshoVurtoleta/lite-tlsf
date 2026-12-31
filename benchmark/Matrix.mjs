@@ -19,7 +19,7 @@ import { fileURLToPath } from "node:url";
 import { humanwhocodes, memoryAllocator, playcanvas, playcanvasStep, thingCompact, thingNoCompact }
     from "./Adapters.mjs";
 import { draft4 } from "./Draft4.mjs";
-import { bump, firstFit, whole } from "./Foils.mjs";
+import { bestFit, bump, firstFit, whole } from "./Foils.mjs";
 import { halfFit } from "./HalfFit.mjs";
 import { REFUSED, checkSize } from "./Oracle.mjs";
 import { pool } from "./Pool.mjs";
@@ -54,11 +54,13 @@ const inUnitsOf8 = (adapter) => ({
     create(length, unitBytes, maxLive) { return new InUnitsOf8(adapter, length, maxLive); },
 });
 export const firstFitBytes = inUnitsOf8(firstFit);
+export const bestFitBytes = inUnitsOf8(bestFit);
 export const poolBytes = inUnitsOf8(pool);
 export const halfFitBytes = inUnitsOf8(halfFit);
 
-const RANGES = [playcanvas, whole, bump, firstFit];
-const BYTES = [thingCompact, thingNoCompact, memoryAllocator, humanwhocodes, firstFitBytes, poolBytes, halfFitBytes];
+const RANGES = [playcanvas, whole, bump, firstFit, bestFit];
+const BYTES = [thingCompact, thingNoCompact, memoryAllocator, humanwhocodes, firstFitBytes, bestFitBytes, poolBytes,
+    halfFitBytes];
 const ENGINE = [pool, halfFit]; // last in every table
 /** unitBytes and stride go to the loader. */
 export const FILL_TABLES = {
@@ -81,6 +83,7 @@ export const GROWERS = [
     { adapter: whole, modes: ["tight", "step", "step+pack"] },
     { adapter: bump, modes: ["tight", "step", "step+pack"] },
     { adapter: firstFit, modes: ["tight", "step"] },
+    { adapter: bestFit, modes: ["tight", "step"] },
     { adapter: pool, modes: ["tight", "step"] },
     { adapter: halfFit, modes: ["tight", "step"] },
 ];
